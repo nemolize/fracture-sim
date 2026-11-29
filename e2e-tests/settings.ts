@@ -35,3 +35,11 @@ export const useReferenceWorld = async (page: Page): Promise<void> => {
       }, value);
   await closeSettings(page);
 };
+
+export const useGlass = async (page: Page): Promise<void> => {
+  await openSettings(page);
+  await page
+    .getByRole("combobox", { name: "Object material preset" })
+    .selectOption("glass");
+  await closeSettings(page);
+};

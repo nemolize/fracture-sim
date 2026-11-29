@@ -5,11 +5,12 @@ import { fillBodyPool, parkBalls } from "./body-pool";
 import { DEBRIS_STRIDE, TIME_STEP } from "./constants";
 import { DEFAULT_ENVIRONMENT } from "./environment";
 import { MAX_BODIES } from "./fracture";
+import { GlassWorld } from "./glass-world";
 import { objectUnit } from "./object-size";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
@@ -26,7 +27,7 @@ const advance = (seconds: number) => {
 };
 
 const dropMinimumPlate = (height: number) => {
-  world = new RigidWorld(DEFAULT_ENVIRONMENT, MINIMUM_SIZE);
+  world = new GlassWorld(DEFAULT_ENVIRONMENT, MINIMUM_SIZE);
   const plate = world["shapes"].find((shape) => !shape.fixed);
   plate?.body.setTranslation(
     { x: 5, y: MINIMUM_SIZE.height / 2 + height },
@@ -56,7 +57,7 @@ it("turns a minimum-size plate that lands above the crack threshold into one deb
 });
 
 it("shatters a minimum-size plate even when the body pool is full", () => {
-  world = new RigidWorld(DEFAULT_ENVIRONMENT, MINIMUM_SIZE);
+  world = new GlassWorld(DEFAULT_ENVIRONMENT, MINIMUM_SIZE);
   const plate = world["shapes"].find((shape) => !shape.fixed);
   plate?.body.setTranslation({ x: 5, y: 3 }, true);
   fillBodyPool(world);

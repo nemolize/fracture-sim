@@ -16,12 +16,13 @@ import {
   worldScale,
 } from "./environment";
 import { ImpactFracture, MAX_BODIES } from "./fracture";
+import { GlassWorld } from "./glass-world";
 import { live } from "./live";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
 const PLATE = { width: 2, height: 1 };
-const worlds: RigidWorld[] = [];
+const worlds: GlassWorld[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   worlds.splice(0).forEach((w) => {
@@ -31,7 +32,7 @@ afterEach(() => {
 const BALL_MASS = 25 * Math.PI * 0.12 ** 2;
 
 const makeRaisedPlateWorld = () => {
-  const world = new RigidWorld(DEFAULT_ENVIRONMENT, PLATE);
+  const world = new GlassWorld(DEFAULT_ENVIRONMENT, PLATE);
   world["shapes"][4]?.body.setTranslation({ x: 5, y: 2.5 }, true);
   world["world"].propagateModifiedBodyPositionsToColliders();
   worlds.push(world);
@@ -153,7 +154,7 @@ it("turns tiny pieces into debris circles that carry their share of the parent m
 });
 
 it("refuses balls at capacity without changing geometry or mass", () => {
-  const world = new RigidWorld();
+  const world = new GlassWorld();
   worlds.push(world);
   fillBodyPool(world);
   expect(world.snapshot().stats.bodies).toBe(MAX_BODIES);
@@ -311,7 +312,7 @@ it("cancels a capacity-deferred split when the material changes", () => {
 });
 
 const dropSmallBox = (speed: number) => {
-  const world = new RigidWorld(INITIAL_ENVIRONMENT);
+  const world = new GlassWorld(INITIAL_ENVIRONMENT);
   worlds.push(world);
   const plate = world["shapes"].find((s) => !s.fixed);
   if (plate === undefined) throw new Error("Missing plate");
@@ -347,7 +348,7 @@ it("scales the minimum fragment area with the square of the world scale below ×
     [1, 1],
     [3, 1],
   ] as const) {
-    const world = new RigidWorld(withWorldScale(DEFAULT_ENVIRONMENT, scale));
+    const world = new GlassWorld(withWorldScale(DEFAULT_ENVIRONMENT, scale));
     worlds.push(world);
     expect(world["fracture"]["minFragmentArea"]).toBeCloseTo(
       MIN_FRAGMENT_AREA * factor,
@@ -357,7 +358,7 @@ it("scales the minimum fragment area with the square of the world scale below ×
 });
 
 it("applies a changed minimum fragment area scaled by the world area factor", () => {
-  const world = new RigidWorld(withWorldScale(DEFAULT_ENVIRONMENT, 0.5));
+  const world = new GlassWorld(withWorldScale(DEFAULT_ENVIRONMENT, 0.5));
   worlds.push(world);
   world.advance(
     0,
@@ -368,7 +369,7 @@ it("applies a changed minimum fragment area scaled by the world area factor", ()
 });
 
 it("rejects a non-positive minimum fragment area", () => {
-  const world = new RigidWorld();
+  const world = new GlassWorld();
   worlds.push(world);
   expect(() =>
     world.advance(

@@ -179,22 +179,8 @@ export const AREAL_DENSITY_RANGE = {
 export const findMaterialPreset = (id: string) =>
   MATERIAL_PRESETS.find((preset) => preset.id === id);
 
-const GLASS = MATERIAL_PRESETS[0];
-export const DEFAULT_MATERIAL_PRESET = GLASS;
-export const DEFAULT_MATERIAL: MaterialSettings = {
-  preset: GLASS.id,
-  fractureEnergy: GLASS.fractureEnergy,
-  density: GLASS.density,
-  youngModulusPa: GLASS.youngModulusPa,
-  tensileStrengthPa: GLASS.tensileStrengthPa,
-  bulkDissipationJPerKg: 0,
-  crush: GLASS.crush,
-  friction: GLASS.friction,
-  restitution: GLASS.restitution,
-  thicknessMm: 10,
-  minFragmentArea: MIN_FRAGMENT_AREA,
-};
-
+const ACRYLIC = MATERIAL_PRESETS[2];
+export const DEFAULT_MATERIAL_PRESET = ACRYLIC;
 const presetBulkDissipation = (
   preset: (typeof MATERIAL_PRESETS)[number],
 ): number =>
@@ -218,6 +204,11 @@ export const materialFromPreset = (
     minFragmentArea: current.minFragmentArea,
   };
 };
+
+export const DEFAULT_MATERIAL: MaterialSettings = materialFromPreset(ACRYLIC, {
+  thicknessMm: 10,
+  minFragmentArea: MIN_FRAGMENT_AREA,
+});
 
 /** The slider grid never lands exactly on a preset's energy, so a position within half a step of it snaps to it. */
 export const fractureEnergyAt = (position: number): number =>

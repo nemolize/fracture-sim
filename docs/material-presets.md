@@ -22,7 +22,7 @@ The 2D solver uses `Gc × thicknessMm / 1000` J/m: a crack of in-plane length L
 creates a projected fracture area `L × thickness`. Gc already accounts for
 both crack faces; no additional factor of two is applied.
 
-Glass at 10 mm is the initial selection. Choosing a preset loads its fracture
+Acrylic (PMMA) at 10 mm is the initial selection. Choosing a preset loads its fracture
 energy, volumetric density, friction, restitution, stiffness, tensile strength and crush behaviour and keeps the thickness;
 moving any of those sliders selects Custom, and landing on a preset's values
 names the preset again. The density slider spans 10–20,000 kg/m³ so that foam fits. The Gc slider spans 0.1–1,000,000 J/m² on a

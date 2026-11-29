@@ -3,12 +3,13 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { TIME_STEP } from "./constants";
 import { DEFAULT_ENVIRONMENT } from "./environment";
+import { GlassWorld } from "./glass-world";
 import { live } from "./live";
 import { OBJECT_SHAPES } from "./object-shape";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
@@ -25,7 +26,7 @@ const properties = {
 it.each(OBJECT_SHAPES)(
   "starts %s grounded and intact with shape-specific mass and inertia",
   (shape) => {
-    world = new RigidWorld(DEFAULT_ENVIRONMENT, { width: 2, height: 1 }, shape);
+    world = new GlassWorld(DEFAULT_ENVIRONMENT, { width: 2, height: 1 }, shape);
     const initial = world.snapshot();
     const body = world["shapes"][4];
     if (body === undefined) throw new Error("Missing shape");
@@ -48,7 +49,7 @@ it.each(OBJECT_SHAPES)(
 it.each(OBJECT_SHAPES)(
   "fractures a dropped %s without gaining mass",
   (shape) => {
-    world = new RigidWorld(DEFAULT_ENVIRONMENT, { width: 2, height: 1 }, shape);
+    world = new GlassWorld(DEFAULT_ENVIRONMENT, { width: 2, height: 1 }, shape);
     const body = world["shapes"][4]?.body;
     if (body === undefined) throw new Error("Missing shape");
     const initial = world.snapshot().stats.mass;
@@ -72,7 +73,7 @@ describe.each(OBJECT_SHAPES)("a sunk %s", (shape) => {
     (side, position) => {
       for (const angle of [0, Math.PI / 2, Math.PI, 0.7]) {
         world?.dispose();
-        world = new RigidWorld(
+        world = new GlassWorld(
           DEFAULT_ENVIRONMENT,
           { width: 2, height: 1 },
           shape,
@@ -105,7 +106,7 @@ describe.each(OBJECT_SHAPES)("a sunk %s", (shape) => {
   );
 });
 it("returns a sunk ball by its radius whatever its rotation", () => {
-  world = new RigidWorld(DEFAULT_ENVIRONMENT, {
+  world = new GlassWorld(DEFAULT_ENVIRONMENT, {
     width: 2,
     height: 1,
   });

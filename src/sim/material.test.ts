@@ -38,22 +38,22 @@ it.each([
   },
 );
 
-it("starts as glass, with the density, friction and restitution the app had before", () => {
+it("starts as acrylic, 10 mm thick", () => {
   expect(DEFAULT_MATERIAL).toEqual({
-    preset: "glass",
-    fractureEnergy: 7,
-    density: 2500,
-    youngModulusPa: 70_000_000_000,
-    tensileStrengthPa: 10_000_000,
+    preset: "pmma",
+    fractureEnergy: 500,
+    density: 1180,
+    youngModulusPa: 3_000_000_000,
+    tensileStrengthPa: 70_000_000,
     bulkDissipationJPerKg: 0,
     crush: null,
-    friction: 0.5,
-    restitution: 0,
+    friction: 0.4,
+    restitution: 0.3,
     thicknessMm: 10,
     minFragmentArea: 0.01,
   });
-  expect(arealDensity(DEFAULT_MATERIAL)).toBe(25);
-  expect(DEFAULT_CRACK_ENERGY).toBeCloseTo(0.07, 14);
+  expect(arealDensity(DEFAULT_MATERIAL)).toBeCloseTo(11.8, 12);
+  expect(DEFAULT_CRACK_ENERGY).toBeCloseTo(5, 12);
 });
 
 it("keeps the thickness of the specimen when a preset is chosen", () => {
@@ -188,10 +188,10 @@ it("derives what the world reads each frame from the two materials", () => {
   const floor = { preset: "custom" as const, friction: 1, restitution: 0.5 };
   expect(liveMaterials({ floor, object })).toEqual({
     crackEnergy: crackEnergy(object),
-    fractureEnergy: 7,
+    fractureEnergy: 500,
     strength: {
-      youngModulusPa: 70_000_000_000,
-      tensileStrengthPa: 10_000_000,
+      youngModulusPa: 3_000_000_000,
+      tensileStrengthPa: 70_000_000,
       thicknessM: 0.02,
       bulkDissipationJPerKg: 0,
       crush: null,

@@ -27,23 +27,23 @@ const moveSlider = (name: string, value: string): void => {
 const ice = findMaterialPreset("ice");
 if (ice === undefined) throw new Error("Missing preset");
 
-it("shows real glass values and plate thickness initially", () => {
+it("shows real acrylic values and plate thickness initially", () => {
   setup();
   expect(
     screen.getByRole("combobox", { name: "Object material preset" }),
-  ).toHaveValue("glass");
+  ).toHaveValue("pmma");
   expect(
     screen.getByRole("slider", { name: "Fracture energy (J/m²)" }),
-  ).toHaveAttribute("aria-valuetext", "7 J/m²");
+  ).toHaveAttribute("aria-valuetext", "500 J/m²");
   expect(
     screen.getByRole("slider", { name: "Object density (kg/m³)" }),
-  ).toHaveValue("2500");
+  ).toHaveValue("1180");
   expect(
     screen.getByRole("slider", { name: "Object friction coefficient" }),
-  ).toHaveValue("0.5");
+  ).toHaveValue("0.4");
   expect(
     screen.getByRole("slider", { name: "Object restitution coefficient" }),
-  ).toHaveValue("0");
+  ).toHaveValue("0.3");
   expect(screen.getByRole("slider", { name: "Thickness (mm)" })).toHaveValue(
     "10",
   );
@@ -99,7 +99,7 @@ it("names the preset again when the sliders land on its values", () => {
     preset: "custom",
     density: 1000,
   });
-  moveSlider("Object density (kg/m³)", "2500");
+  moveSlider("Object density (kg/m³)", "1180");
   expect(onChange).toHaveBeenCalledWith(DEFAULT_MATERIAL);
 });
 
@@ -120,7 +120,7 @@ it("resets thickness without changing the material", async () => {
   expect(onChange).toHaveBeenCalledWith(DEFAULT_MATERIAL);
 });
 
-it("resets the preset to glass, keeping the thickness", async () => {
+it("resets the preset to acrylic, keeping the thickness", async () => {
   const { onChange, user } = setup({
     ...materialFromPreset(ice, { ...DEFAULT_MATERIAL, thicknessMm: 4 }),
   });
@@ -184,9 +184,9 @@ it("returns to a preset when the fracture-energy slider lands on its energy", ()
   const { onChange } = setup({
     ...DEFAULT_MATERIAL,
     preset: "custom",
-    fractureEnergy: 7.24,
+    fractureEnergy: 520,
   });
-  moveSlider("Fracture energy (J/m²)", "0.85");
+  moveSlider("Fracture energy (J/m²)", "2.7");
   expect(onChange).toHaveBeenCalledWith(DEFAULT_MATERIAL);
 });
 

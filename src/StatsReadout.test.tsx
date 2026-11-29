@@ -26,8 +26,8 @@ it("shows the frame rate, body counts, step time and material readouts without c
   expect(stats).toHaveTextContent("Particles35");
   expect(stats).toHaveTextContent("Physics step4.80 ms");
   expect(stats).toHaveTextContent("Frame rate60 fps");
-  expect(stats).toHaveTextContent("Areal density25 kg/m²");
-  expect(stats).toHaveTextContent("Crack energy0.07 J/m");
+  expect(stats).toHaveTextContent("Areal density11.8 kg/m²");
+  expect(stats).toHaveTextContent("Crack energy5 J/m");
   expect(stats).toHaveClass("pointer-events-none");
 });
 

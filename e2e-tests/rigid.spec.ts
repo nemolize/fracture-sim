@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import type { Harness } from "../src/harness/main";
 import { DEBRIS_STRIDE } from "../src/rigid/constants";
-import { openSettings } from "./settings";
+import { openSettings, useGlass } from "./settings";
 
 declare global {
   interface Window {
@@ -170,6 +170,7 @@ test("WebGPU renders a blasted plate and its particles without diagnostics", asy
     if (message.type() === "error") errors.push(message.text());
   });
   await page.goto("/");
+  await useGlass(page);
   await page.getByRole("radio", { name: "Blast" }).check();
   const canvas = page.getByLabel("Fracture simulation");
   const box = await canvas.boundingBox();

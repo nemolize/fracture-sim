@@ -12,12 +12,13 @@ import {
 
 import { GRAVITY, TIME_STEP } from "./constants";
 import { DEFAULT_ENVIRONMENT } from "./environment";
+import { GlassWorld } from "./glass-world";
 import { DEFAULT_OBJECT_SIZE, fitObjectSize } from "./object-size";
 import { limitVelocity } from "./tools";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
@@ -37,7 +38,7 @@ const material = (id: string, thicknessMm: number): MaterialSettings => {
 };
 
 const place = (object: MaterialSettings, height: number, tilt = 0) => {
-  const placed = new RigidWorld(
+  const placed = new GlassWorld(
     DEFAULT_ENVIRONMENT,
     { width: SIDE, height: SIDE },
     "rectangle",
@@ -54,7 +55,7 @@ const place = (object: MaterialSettings, height: number, tilt = 0) => {
   return { placed, plate };
 };
 
-const settle = (placed: RigidWorld, steps = 120): void => {
+const settle = (placed: GlassWorld, steps = 120): void => {
   for (let i = 0; i < steps; i++)
     placed.advance(TIME_STEP, { x: 0, y: -GRAVITY });
 };
@@ -63,7 +64,7 @@ const drop = (
   object: MaterialSettings,
   height: number,
   tilt = 0,
-): RigidWorld => {
+): GlassWorld => {
   const { placed } = place(object, height, tilt);
   settle(placed);
   return placed;
@@ -172,7 +173,7 @@ it.each([
 const throwAtPlate = (object: MaterialSettings): number => {
   const environment = DEFAULT_ENVIRONMENT;
   const size = fitObjectSize(DEFAULT_OBJECT_SIZE, environment);
-  const placed = new RigidWorld(environment, size, "rectangle", {
+  const placed = new GlassWorld(environment, size, "rectangle", {
     floor: CONCRETE_FLOOR,
     object,
   });
@@ -235,7 +236,7 @@ it("absorbs a 1 m drop of an expanded polystyrene plate by crushing, stiffening 
 });
 
 it("reports no compression for a body that never touched anything", () => {
-  const placed = new RigidWorld(DEFAULT_ENVIRONMENT);
+  const placed = new GlassWorld(DEFAULT_ENVIRONMENT);
   world = placed;
   const plate = placed["shapes"][4];
   if (plate === undefined) throw new Error("Missing plate");
@@ -243,7 +244,7 @@ it("reports no compression for a body that never touched anything", () => {
 });
 
 it("evaluates a compound-collider foam body once per contact pair, from the pair's whole impulse and span", () => {
-  const placed = new RigidWorld(
+  const placed = new GlassWorld(
     { ...DEFAULT_ENVIRONMENT, width: 30, height: 20 },
     { width: 9.9, height: 0.1 },
     "ellipse",
@@ -273,7 +274,7 @@ it("evaluates a compound-collider foam body once per contact pair, from the pair
 });
 
 it("rejects a non-positive fracture energy or strength value and cancels a queued split when the strength changes", () => {
-  const placed = new RigidWorld(DEFAULT_ENVIRONMENT);
+  const placed = new GlassWorld(DEFAULT_ENVIRONMENT);
   world = placed;
   const fracture = placed["fracture"];
   const strength = placed["live"].strength;

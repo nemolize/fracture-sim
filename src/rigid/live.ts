@@ -1,16 +1,17 @@
 import { DEFAULT_FLOOR_MATERIAL } from "@/sim/floor-material";
 import {
-  DEFAULT_CRACK_ENERGY,
-  DEFAULT_MATERIAL,
+  crackEnergy as crackEnergyOf,
   type LiveMaterials,
   liveMaterials,
 } from "@/sim/material";
 
+import { GLASS_MATERIAL } from "./glass-material";
+
 export const live = (
-  crackEnergy = DEFAULT_CRACK_ENERGY,
+  crackEnergy = crackEnergyOf(GLASS_MATERIAL),
   patch: Partial<LiveMaterials> = {},
 ): LiveMaterials => ({
-  ...liveMaterials({ floor: DEFAULT_FLOOR_MATERIAL, object: DEFAULT_MATERIAL }),
+  ...liveMaterials({ floor: DEFAULT_FLOOR_MATERIAL, object: GLASS_MATERIAL }),
   crackEnergy,
   ...patch,
 });
