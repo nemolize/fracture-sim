@@ -127,6 +127,12 @@ The performance test is skipped when `CI` is set.
 `fracture-sim`. Set up `production` and `preview` environments with a
 `CLOUDFLARE_API_TOKEN` each, following the template's README.
 
+Each pull request gets a stable preview URL,
+`https://pr-<number>-fracture-sim-preview.<subdomain>.workers.dev`, written into
+the PR description. The alias stops working when its version is deleted
+(Cloudflare keeps versions for 30 days, except the Worker's 100 most recent),
+and only the 1000 most recently deployed aliases are kept.
+
 ## License
 
 MIT
