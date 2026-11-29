@@ -3,21 +3,22 @@ import { afterEach, beforeAll, expect, it } from "vitest";
 
 import { DEBRIS_STRIDE, MAX_DEBRIS, TIME_STEP } from "./constants";
 import { DEFAULT_ENVIRONMENT } from "./environment";
+import { GlassWorld } from "./glass-world";
 import { live } from "./live";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
 const PLATE = { width: 2, height: 1 };
 const PLATE_MASS = 50;
 const GRAVITY = { x: 0, y: -9.8 };
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
 });
 
 const makeWorld = () => {
-  world = new RigidWorld(undefined, PLATE);
+  world = new GlassWorld(undefined, PLATE);
   return world;
 };
 
@@ -31,7 +32,7 @@ const dust = (x: number, y: number, mass = 1, speed = 0) => ({
   restitution: 0,
 });
 
-const advance = (target: RigidWorld, steps: number, crackEnergy = 12) => {
+const advance = (target: GlassWorld, steps: number, crackEnergy = 12) => {
   for (let i = 0; i < steps; i++)
     target.advance(TIME_STEP, GRAVITY, live(crackEnergy));
 };

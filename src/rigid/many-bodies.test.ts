@@ -15,8 +15,9 @@ import {
   worldScale,
 } from "./environment";
 import { MAX_BODIES } from "./fracture";
+import { GlassWorld } from "./glass-world";
 import { live } from "./live";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 // Bodies near Rapier's contact tolerance sink into the walls (#52), so the count shrinks below this scale.
 const FULL_COUNT_SCALE = 0.05;
@@ -27,14 +28,14 @@ const SETTLE_CALLS = 200;
 const SETTLE_STEP_SECONDS = 0.1;
 
 beforeAll(initializePhysics);
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
 });
 
-const build = (environment: EnvironmentSettings, count: number): RigidWorld => {
-  const built = new RigidWorld(environment);
+const build = (environment: EnvironmentSettings, count: number): GlassWorld => {
+  const built = new GlassWorld(environment);
   world = built;
   fillBoxGrid(built, count, environment);
   return built;
@@ -46,19 +47,19 @@ const countAt = (environment: EnvironmentSettings): number =>
   );
 
 const settle = (
-  built: RigidWorld,
+  built: GlassWorld,
   pull: { x: number; y: number } = gravity,
 ): void => {
   for (let i = 0; i < SETTLE_CALLS; i++)
     built.advance(SETTLE_STEP_SECONDS, pull, NEVER_CRACKS);
 };
 
-const dynamicShapes = (built: RigidWorld) =>
+const dynamicShapes = (built: GlassWorld) =>
   built["shapes"].filter(({ fixed }) => !fixed);
 
 // Settled boxes rest on the floor, so only their centres can lie strictly inside.
 const centresInside = (
-  built: RigidWorld,
+  built: GlassWorld,
   { width, height }: EnvironmentSettings,
 ): boolean =>
   dynamicShapes(built).every(({ body }) => {
@@ -67,7 +68,7 @@ const centresInside = (
   });
 
 const outlinesInside = (
-  built: RigidWorld,
+  built: GlassWorld,
   { width, height }: EnvironmentSettings,
 ): boolean =>
   dynamicShapes(built).every(({ body, polygon }) => {

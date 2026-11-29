@@ -55,10 +55,10 @@ test("real material presets convert Gc and thickness before reaching the worker"
   const preset = page.getByRole("combobox", { name: "Object material preset" });
   const energy = page.getByRole("slider", { name: "Fracture energy (J/m²)" });
   const thickness = page.getByRole("slider", { name: "Thickness (mm)" });
-  await expect(preset).toHaveValue("glass");
-  await expect(energy).toHaveAttribute("aria-valuetext", "7 J/m²");
+  await expect(preset).toHaveValue("pmma");
+  await expect(energy).toHaveAttribute("aria-valuetext", "500 J/m²");
   await expect(page.getByLabel("Simulation statistics")).toContainText(
-    "Crack energy0.07 J/m",
+    "Crack energy5 J/m",
   );
   await expect
     .poll(() => page.evaluate(() => window.materialTime ?? 0))

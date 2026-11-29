@@ -3,16 +3,17 @@ import RAPIER from "@dimforge/rapier2d-compat";
 import { afterEach, beforeAll, expect, it } from "vitest";
 
 import { DEFAULT_FLOOR_MATERIAL } from "@/sim/floor-material";
-import { DEFAULT_MATERIAL } from "@/sim/material";
 import { polygonMoments } from "@/sim/polygon";
 import type { Vec2 } from "@/sim/vec2";
 
 import { DEFAULT_ENVIRONMENT } from "./environment";
+import { GLASS_MATERIAL } from "./glass-material";
+import { GlassWorld } from "./glass-world";
 import { OBJECT_SHAPES, objectPolygon } from "./object-shape";
-import { initializePhysics, RigidWorld } from "./world";
+import { initializePhysics } from "./world";
 
 beforeAll(initializePhysics);
-let world: RigidWorld | undefined;
+let world: GlassWorld | undefined;
 afterEach(() => {
   world?.dispose();
   world = undefined;
@@ -47,7 +48,7 @@ for (const shape of OBJECT_SHAPES) {
   ])(
     `preserves actual ${shape} collision geometry at $width × $height`,
     (size) => {
-      world = new RigidWorld(
+      world = new GlassWorld(
         { ...DEFAULT_ENVIRONMENT, width: 30, height: 20 },
         size,
         shape,
@@ -87,13 +88,13 @@ for (const shape of OBJECT_SHAPES) {
 it.each(["ellipse", "triangle", "hexagon"] as const)(
   "slides a thin %s without catching internal fan edges",
   (shape) => {
-    world = new RigidWorld(
+    world = new GlassWorld(
       { ...DEFAULT_ENVIRONMENT, width: 30, height: 20 },
       { width: 9.9, height: 0.1 },
       shape,
       {
         floor: { ...DEFAULT_FLOOR_MATERIAL, friction: 0 },
-        object: { ...DEFAULT_MATERIAL, friction: 0 },
+        object: { ...GLASS_MATERIAL, friction: 0 },
       },
     );
     world["shapes"][4]?.body.setLinvel({ x: 0.5, y: 0 }, true);
@@ -105,7 +106,7 @@ it.each(["ellipse", "triangle", "hexagon"] as const)(
 it.each(["ellipse", "triangle", "hexagon"] as const)(
   "fractures a thin %s without gaining mass",
   (shape) => {
-    world = new RigidWorld(
+    world = new GlassWorld(
       { ...DEFAULT_ENVIRONMENT, width: 30, height: 20 },
       { width: 9.9, height: 0.1 },
       shape,

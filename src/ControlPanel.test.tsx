@@ -116,7 +116,7 @@ it("changes material toughness without requiring a Reset", () => {
     name: "Fracture energy (J/m²)",
   });
   expect(input).toBeEnabled();
-  expect(input).toHaveAttribute("aria-valuetext", "7 J/m²");
+  expect(input).toHaveAttribute("aria-valuetext", "500 J/m²");
   setRange(input, "2");
   expect(onChange).toHaveBeenCalledWith({
     ...DEFAULT_SETTINGS,
@@ -375,7 +375,7 @@ describe("reset buttons", () => {
     await user.click(
       screen.getByRole("button", { name: "Reset Object material preset" }),
     );
-    expect(onChange.mock.calls[1]?.[0].material.preset).toBe("glass");
+    expect(onChange.mock.calls[1]?.[0].material.preset).toBe("pmma");
     await user.click(
       screen.getByRole("button", { name: "Reset Floor material preset" }),
     );

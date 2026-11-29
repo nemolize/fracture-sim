@@ -1,4 +1,5 @@
 import type { EnvironmentSettings } from "@/rigid/environment";
+import { GLASS_MATERIAL } from "@/rigid/glass-material";
 import type { ObjectShape } from "@/rigid/object-shape";
 import type { ObjectSize } from "@/rigid/object-size";
 import type { ToolAction } from "@/rigid/tools";
@@ -6,7 +7,6 @@ import type { WorkerRequest, WorkerResponse } from "@/rigid/types";
 import { DEFAULT_FLOOR_MATERIAL } from "@/sim/floor-material";
 import {
   crackEnergy as crackEnergyOf,
-  DEFAULT_MATERIAL,
   type LiveMaterials,
   liveMaterials,
   type WorldMaterials,
@@ -32,7 +32,7 @@ const request = (message: WorkerRequest): Promise<WorkerResponse> =>
 
 const defaults: WorldMaterials = {
   floor: DEFAULT_FLOOR_MATERIAL,
-  object: DEFAULT_MATERIAL,
+  object: GLASS_MATERIAL,
 };
 let built = defaults;
 
