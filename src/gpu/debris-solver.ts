@@ -21,7 +21,9 @@ import { DEBRIS_WGSL, ENTRY_POINTS } from "./debris-shader";
 import { BufferUsage, MAP_MODE_READ } from "./usage";
 
 const RELAX = 0.8;
-const DAMPING = 0.99;
+/** Velocity kept per substep by a circle in contact; a free circle keeps all of it, so it falls like a body. Chosen empirically, no fixed source. */
+const CONTACT_DAMPING = 0.97;
+const FREE_DAMPING = 1;
 /** Fastest circle the solver lets live (m/s); chosen empirically, no fixed source. */
 const SPEED_LIMIT = 5;
 const WORKGROUP = 64;
@@ -73,7 +75,7 @@ export class DebrisSolver {
       size: UNIFORM_STRIDE * MAX_SUBSTEPS,
       usage: BufferUsage.UNIFORM | BufferUsage.COPY_DST,
     });
-    this.particles = make(6 * MAX_DEBRIS * 8);
+    this.particles = make(7 * MAX_DEBRIS * 8);
     this.cells = make(2 * MAX_CELLS * 4);
     this.lists = make((MAX_DEBRIS + 4 + 2 * ENTRY_CAPACITY) * 4);
     this.out = make(OUT_WORDS * 4, BufferUsage.COPY_SRC);
@@ -206,7 +208,8 @@ export class DebrisSolver {
         gravity: input.gravity,
         width: input.width,
         height: input.height,
-        damping: DAMPING,
+        damping: CONTACT_DAMPING,
+        freeDamping: FREE_DAMPING,
         span: steps * TIME_STEP,
         speedLimit: SPEED_LIMIT,
         maxRadius: this.maxRadius,

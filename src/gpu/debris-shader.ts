@@ -17,6 +17,7 @@ const SOLVE = /* wgsl */ `fn solve@D@(i: u32) {
   let p = pd[@R@ + i];
   let prev = pd[PREV + i];
   var d = vec2f(0.0);
+  var touched = 0.0;
   let nc = P.gw * P.gh;
   let c = clamp(vec2i(p / P.cell), vec2i(0), vec2i(i32(P.gw) - 1, i32(P.gh) - 1));
   for (var oy = -1; oy <= 1; oy++) {
@@ -42,6 +43,7 @@ const SOLVE = /* wgsl */ `fn solve@D@(i: u32) {
             let tl = length(tang);
             if (tl > 1e-9) { corr -= tang / tl * min(tl * 0.5, P.mu * 0.5 * pen); }
             d += corr;
+            touched = 1.0;
           }
         }
         j = atomicLoad(&lists[j]);
@@ -74,6 +76,7 @@ const SOLVE = /* wgsl */ `fn solve@D@(i: u32) {
       let fr = clamp(dot(rel, tw), -cap, cap);
       let push = nw * hit.z - tw * fr;
       np += push;
+      touched = 1.0;
       let impulse = -push * m / P.dt;
       atomicAdd(&out[OUT_HEADER + b * 3u], bitcast<u32>(i32(round(impulse.x * SCALE))));
       atomicAdd(&out[OUT_HEADER + b * 3u + 1u], bitcast<u32>(i32(round(impulse.y * SCALE))));
@@ -83,6 +86,7 @@ const SOLVE = /* wgsl */ `fn solve@D@(i: u32) {
   }
   np = clamp(np, vec2f(r), vec2f(P.width - r, P.height - r));
   pd[@W@ + i] = np;
+  @F@
 }
 
 @compute @workgroup_size(64)
@@ -92,10 +96,16 @@ fn solve@D@Main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-const solveSource = (direction: string, read: string, write: string): string =>
+const solveSource = (
+  direction: string,
+  read: string,
+  write: string,
+  flag: string,
+): string =>
   SOLVE.replaceAll("@D@", direction)
     .replaceAll("@R@", read)
-    .replaceAll("@W@", write);
+    .replaceAll("@W@", write)
+    .replaceAll("@F@", flag);
 
 export const ENTRY_POINTS = [
   "applySpawns",
@@ -118,7 +128,7 @@ struct Params {
   dt: f32, cell: f32, mu: f32, relax: f32,
   gx: f32, gy: f32, width: f32, height: f32,
   damping: f32, alpha: f32, span: f32, vmax: f32,
-  rmax: f32, nSpawns: u32, first: u32, pad1: u32,
+  rmax: f32, nSpawns: u32, first: u32, freeDamp: f32,
 };
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -139,6 +149,7 @@ const PREV = ${String(2 * MAX_DEBRIS)}u;
 const VEL = ${String(3 * MAX_DEBRIS)}u;
 const PROPS = ${String(4 * MAX_DEBRIS)}u;
 const START = ${String(5 * MAX_DEBRIS)}u;
+const CONTACT = ${String(6 * MAX_DEBRIS)}u;
 const COUNTER = ${String(MAX_DEBRIS)}u;
 const ENTRY_BODY = ${String(MAX_DEBRIS + 4)}u;
 const ENTRY_NEXT = ${String(MAX_DEBRIS + 4 + ENTRY_CAPACITY)}u;
@@ -171,10 +182,12 @@ fn applySpawns(@builtin(global_invocation_id) gid: vec3u) {
   pd[PREV + slot] = pos;
   pd[VEL + slot] = vec2f(spawns[o + 3u], spawns[o + 4u]);
   pd[PROPS + slot] = vec2f(spawns[o + 5u], spawns[o + 6u]);
+  pd[CONTACT + slot] = vec2f(0.0);
 }
 
 fn applyVelocity(i: u32) {
-  var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * P.damping;
+  let damp = mix(P.freeDamp, P.damping, pd[CONTACT + i].x);
+  var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * damp;
   let speed = length(v);
   if (speed > P.vmax) { v = v * (P.vmax / speed); }
   pd[VEL + i] = v;
@@ -265,8 +278,8 @@ fn polygonContact(q: vec2f, start: u32, count: u32, r: f32, point: ptr<function,
   return vec4f((q - closest) / max(dmin, 1e-9), r - dmin, 1.0);
 }
 
-${solveSource("AB", "POS_A", "POS_B")}
-${solveSource("BA", "POS_B", "POS_A")}
+${solveSource("AB", "POS_A", "POS_B", "pd[CONTACT + i] = vec2f(touched, 0.0);")}
+${solveSource("BA", "POS_B", "POS_A", "pd[CONTACT + i] = vec2f(max(pd[CONTACT + i].x, touched), 0.0);")}
 
 @compute @workgroup_size(64)
 fn markStart(@builtin(global_invocation_id) gid: vec3u) {

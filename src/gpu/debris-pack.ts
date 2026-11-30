@@ -62,6 +62,7 @@ export interface SubstepParams {
   width: number;
   height: number;
   damping: number;
+  freeDamping: number;
   span: number;
   speedLimit: number;
   maxRadius: number;
@@ -100,6 +101,7 @@ export const packSubsteps = (params: SubstepParams): ArrayBuffer => {
     );
     ints[17] = params.spawns;
     ints[18] = s === 0 ? 1 : 0;
+    floats[19] = params.freeDamping;
   }
   return buffer;
 };
