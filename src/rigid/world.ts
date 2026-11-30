@@ -416,10 +416,13 @@ export class RigidWorld {
     reaction: Reaction,
     gravity: { x: number; y: number },
   ): void {
-    if (reaction.revision !== this.geometryRevision) return;
     const strength = Math.hypot(gravity.x, gravity.y);
-    this.dynamicShapes().forEach(({ body }, k) => {
-      if (body.isSleeping()) return;
+    const bodies = new Map(
+      this.dynamicShapes().map(({ body }) => [body.handle, body]),
+    );
+    reaction.handles.forEach((handle, k) => {
+      const body = bodies.get(handle);
+      if (body === undefined || body.isSleeping()) return;
       const still =
         Math.hypot(body.linvel().x, body.linvel().y) < REST_SPEED &&
         Math.abs(body.angvel()) < REST_SPEED;
@@ -462,22 +465,24 @@ export class RigidWorld {
       friction,
       gravity: { x: this.world.gravity.x, y: this.world.gravity.y },
       wakeRevision: this.external.wakeRevision,
-      geometryRevision: this.geometryRevision,
       width: this.environment.width,
       height: this.environment.height,
     };
     if (this.reportedRevision !== this.geometryRevision) {
       this.reportedRevision = this.geometryRevision;
       const poseIndex: number[] = [];
+      const handles: number[] = [];
       const polygons: BodyShape["polygon"][] = [];
       this.shapes.forEach((shape, index) => {
         if (shape.fixed) return;
         poseIndex.push(index);
+        handles.push(shape.body.handle);
         polygons.push(shape.polygon);
       });
       frame.geometry = {
         ...packBodies(polygons),
         poseIndex: Uint32Array.from(poseIndex),
+        handles: Float64Array.from(handles),
       };
     }
     return frame;

@@ -34,7 +34,6 @@ const frame = (
     friction: 0.4,
     gravity: { x: 0, y: -9.8 },
     wakeRevision: over.wake ?? 0,
-    geometryRevision: 3,
     width: 2,
     height: 1,
     ...(over.geometry === false
@@ -44,6 +43,7 @@ const frame = (
             meta: Uint32Array.from([0, 3]),
             vertices: new Float32Array(6),
             poseIndex: Uint32Array.from([1]),
+            handles: Float64Array.from([77]),
           },
         }),
   },
@@ -69,7 +69,7 @@ it("solves the steps the worker took and returns the reaction for the next updat
   const first = await coupling.update(frame({ spawned: spawn(0) }));
   expect(setBodies).toHaveBeenCalledOnce();
   expect(first).toEqual({
-    revision: 3,
+    handles: Float64Array.from([77]),
     values: Float32Array.from([1, 2, 3]),
     span: TIME_STEP,
   });

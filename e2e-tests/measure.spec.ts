@@ -3,10 +3,11 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
 import type { MeasureHook } from "../src/rigid/measure";
-import { openSettings } from "./settings";
+import { openSettings, useGlass } from "./settings";
 
 declare global {
   interface Window {
+    simPoses: number[][];
     simMeasure?: MeasureHook;
     simScene: { kind: string; start: number };
     simTrace: number[][];
@@ -27,6 +28,10 @@ const runs = Number(env["MEASURE_RUNS"] ?? 3);
 const SETTLE_SECONDS = 10;
 const RELEASE_SECONDS = 6;
 const LIFT_METRES = 0.3;
+const FRAGMENT_DROP_METRES = 1.2;
+const FRAGMENT_SECONDS = 12;
+const FRAGMENT_WINDOW = 3;
+const FRAGMENT_BLASTS = 4;
 const HOUR_MS = 3_600_000;
 // Outside test-results, which Playwright empties at the start of every run.
 const outFile = "measure-results/measure.jsonl";
@@ -311,6 +316,117 @@ test.describe("drop", () => {
         reboundM: rebound,
         finalY: final[1],
         finalTilt: final[2],
+      });
+    });
+});
+
+test.describe("fragments", () => {
+  test.skip(mode === "" || scene !== "frag", "measurement run only");
+  test.setTimeout(HOUR_MS);
+  for (let run = 0; run < runs; run++)
+    test(`fragments run ${String(run)}`, async ({ page }) => {
+      await page.setViewportSize({ width: 900, height: 1500 });
+      await startMotion(page);
+      await page.goto(`/?measure=${String(count)}&debris=${mode}`);
+      await useGlass(page);
+      await openSettings(page);
+      for (const [name, value] of [
+        ["Object width (m)", 1],
+        ["Object height (m)", 0.5],
+      ] as const)
+        await page
+          .getByRole("slider", { name, exact: true })
+          .evaluate((input, next) => {
+            Object.getOwnPropertyDescriptor(
+              HTMLInputElement.prototype,
+              "value",
+            )?.set?.call(input, String(next));
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }, value);
+      await page.waitForFunction(
+        (target) => (window.simMeasure?.latest?.stats.time ?? 0) >= target,
+        SETTLE_SECONDS,
+        { timeout: HOUR_MS, polling: 500 },
+      );
+      const before = pileStats(await circlesOf(page));
+      await page.evaluate(() => {
+        window.simPoses = [];
+        window.setInterval(() => {
+          const latest = window.simMeasure?.latest;
+          if (latest === undefined) return;
+          window.simPoses.push([latest.stats.time, ...latest.poses]);
+        }, 16);
+      });
+      const start = await page.evaluate(() => {
+        const poses = window.simMeasure?.latest?.poses;
+        return { x: poses?.[16] ?? 0, y: poses?.[17] ?? 0 };
+      });
+      const target = { x: start.x, y: before.top + FRAGMENT_DROP_METRES };
+      await page.evaluate(
+        ({ from, to }) => {
+          window.simMeasure?.action({ type: "grab", point: from });
+          window.simMeasure?.action({ type: "move", point: to });
+        },
+        { from: start, to: target },
+      );
+      await page.waitForFunction(
+        (y) => Math.abs((window.simMeasure?.latest?.poses[17] ?? 0) - y) < 0.05,
+        target.y,
+        { timeout: 120_000, polling: 100 },
+      );
+      await page.evaluate(() => {
+        window.simMeasure?.action({
+          type: "release",
+          velocity: { x: 0, y: 0 },
+        });
+      });
+      for (let blast = 0; blast < FRAGMENT_BLASTS; blast++) {
+        await page.evaluate(() => {
+          const poses = window.simMeasure?.latest?.poses;
+          window.simMeasure?.action({
+            type: "blast",
+            point: { x: poses?.[16] ?? 0, y: poses?.[17] ?? 0 },
+          });
+        });
+        await advanceBy(page, 0.1);
+      }
+      await advanceBy(page, FRAGMENT_SECONDS);
+      const rows = await page.evaluate(() => window.simPoses);
+      const stats = await page.evaluate(() => window.simMeasure?.latest?.stats);
+      const last = rows.at(-1) ?? [];
+      const width = last.length;
+      const end = last[0] ?? 0;
+      const window3 = rows.filter(
+        (row) => row.length === width && (row[0] ?? 0) > end - FRAGMENT_WINDOW,
+      );
+      const bodies = (width - 1) / 4;
+      let rebound = 0;
+      let sunk = 0;
+      let lowestFinal = Infinity;
+      let highestFinal = -Infinity;
+      for (let b = 4; b < bodies; b++) {
+        const ys = window3.map((row) => row[1 + b * 4 + 1] ?? 0);
+        let lowest = Infinity;
+        for (const y of ys) {
+          lowest = Math.min(lowest, y);
+          rebound = Math.max(rebound, y - lowest);
+        }
+        const final = ys.at(-1) ?? 0;
+        if (final < before.top / 2) sunk++;
+        lowestFinal = Math.min(lowestFinal, final);
+        highestFinal = Math.max(highestFinal, final);
+      }
+      expect(window3.length).toBeGreaterThan(0);
+      report({
+        run,
+        pileTop: before.top,
+        fragments: bodies - 4,
+        sleeping: stats?.sleeping,
+        reboundM: rebound,
+        sunkBelowHalfPile: sunk,
+        lowestFinalY: lowestFinal,
+        highestFinalY: highestFinal,
+        dropFrom: target.y,
       });
     });
 });

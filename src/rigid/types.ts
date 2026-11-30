@@ -18,6 +18,7 @@ export interface GpuGeometry {
   meta: Uint32Array<ArrayBuffer>;
   vertices: Float32Array<ArrayBuffer>;
   poseIndex: Uint32Array<ArrayBuffer>;
+  handles: Float64Array<ArrayBuffer>;
 }
 
 export interface GpuFrame {
@@ -25,7 +26,6 @@ export interface GpuFrame {
   friction: number;
   gravity: { x: number; y: number };
   wakeRevision: number;
-  geometryRevision: number;
   width: number;
   height: number;
   geometry?: GpuGeometry;
@@ -39,7 +39,7 @@ export interface Snapshot {
 }
 
 export interface Reaction {
-  revision: number;
+  handles: Float64Array<ArrayBuffer>;
   values: Float32Array<ArrayBuffer>;
   span: number;
 }

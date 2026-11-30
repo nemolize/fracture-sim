@@ -45,6 +45,13 @@ const throwBall = (target: RigidWorld): void => {
   });
 };
 
+const handlesOf = (target: RigidWorld): Float64Array<ArrayBuffer> =>
+  Float64Array.from(
+    target["shapes"]
+      .filter((shape) => !shape.fixed)
+      .map((shape) => shape.body.handle),
+  );
+
 const ball = (target: RigidWorld) => {
   const shape = target["shapes"].at(-1);
   if (shape === undefined) throw new Error("No ball");
@@ -83,10 +90,9 @@ it("reports the shapes once, the dynamic bodies only, and queues spawns", () => 
 it("applies a bounded reaction to an awake body", () => {
   const target = make();
   throwBall(target);
-  const revision = target.geometryRevision;
   const body = ball(target);
   target.advance(TIME_STEP, GRAVITY, live, {
-    revision,
+    handles: handlesOf(target),
     values: Float32Array.from([0, 0, 0, 0, 1e6, 0]),
     span: TIME_STEP,
   });
@@ -94,20 +100,20 @@ it("applies a bounded reaction to an awake body", () => {
   expect(body.linvel().y).toBeGreaterThan(-9.8 * TIME_STEP);
 });
 
-it("drops a reaction from an older shape revision and skips sleeping bodies", () => {
+it("skips a body that is gone and one that sleeps", () => {
   const target = make();
   throwBall(target);
   const body = ball(target);
   const before = body.linvel().y;
   target.advance(TIME_STEP, GRAVITY, live, {
-    revision: target.geometryRevision - 1,
+    handles: Float64Array.from([-1, -2]),
     values: Float32Array.from([0, 0, 0, 0, 1e6, 0]),
     span: TIME_STEP,
   });
   expect(body.linvel().y).toBeCloseTo(before - 9.8 * TIME_STEP, 3);
   body.sleep();
   target.advance(TIME_STEP, GRAVITY, live, {
-    revision: target.geometryRevision,
+    handles: handlesOf(target),
     values: Float32Array.from([0, 0, 0, 0, 1e6, 0]),
     span: TIME_STEP,
   });
@@ -120,7 +126,7 @@ it("leaves a body alone when the GPU asks nothing of it", () => {
   const body = ball(target);
   const before = body.linvel().y;
   target.advance(TIME_STEP, GRAVITY, live, {
-    revision: target.geometryRevision,
+    handles: handlesOf(target),
     values: new Float32Array(6),
     span: TIME_STEP,
   });
@@ -133,7 +139,7 @@ it("treats a reaction shorter than the body list as no push on the rest", () => 
   const body = ball(target);
   const before = body.linvel().y;
   target.advance(TIME_STEP, GRAVITY, live, {
-    revision: target.geometryRevision,
+    handles: handlesOf(target),
     values: new Float32Array(0),
     span: TIME_STEP,
   });
@@ -176,7 +182,7 @@ it("puts a body to sleep once it has lain still on the debris long enough", () =
     body.setLinvel({ x: speed, y: 0 }, true);
     body.setAngvel(0, false);
     target.advance(0, { x: 0, y: 0 }, live, {
-      revision: target.geometryRevision,
+      handles: handlesOf(target),
       values: new Float32Array(6),
       span: TIME_STEP,
     });

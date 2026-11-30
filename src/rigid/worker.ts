@@ -22,6 +22,7 @@ const buffers = (
               snapshot.gpu.geometry.meta.buffer,
               snapshot.gpu.geometry.vertices.buffer,
               snapshot.gpu.geometry.poseIndex.buffer,
+              snapshot.gpu.geometry.handles.buffer,
             ]),
       ]),
 ];

@@ -26,6 +26,7 @@ export class DebrisCoupling {
   private readonly port: SolverPort;
   private readonly sleep = new DebrisSleep();
   private poseIndex: readonly number[] = [];
+  private handles = new Float64Array(0);
   private previous: Float32Array = new Float32Array(0);
   private time = 0;
   private pending: Float32Array<ArrayBuffer>[] = [];
@@ -43,6 +44,7 @@ export class DebrisCoupling {
     if (gpu.geometry !== undefined) {
       this.port.setBodies(gpu.geometry);
       this.poseIndex = Array.from(gpu.geometry.poseIndex);
+      this.handles = gpu.geometry.handles;
       this.previous = gatherPoses(poses, this.poseIndex);
     }
     const current = gatherPoses(poses, this.poseIndex);
@@ -77,7 +79,7 @@ export class DebrisCoupling {
     this.lastSpeed = result.maxSpeed;
     this.sleep.observe(result.maxSpeed);
     return {
-      revision: gpu.geometryRevision,
+      handles: this.handles,
       values: result.reaction,
       span: steps * TIME_STEP,
     };
