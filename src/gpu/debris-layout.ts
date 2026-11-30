@@ -14,5 +14,5 @@ export const OUT_HEADER = 4;
 export const SPEED_WORD = 0;
 export const OVERFLOW_WORD = 1;
 /** Body-to-cell entries per substep; chosen empirically, no fixed source. */
-export const ENTRY_CAPACITY = 1 << 19;
+export const ENTRY_CAPACITY = 1 << 20;
 export const MAX_CELLS = 1 << 20;

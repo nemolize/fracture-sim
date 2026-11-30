@@ -174,12 +174,47 @@ it("shifts the odd lattice rows and keeps every circle inside the box", () => {
   expect(widest).toBeLessThanOrEqual(DEFAULT_ENVIRONMENT.width - SEED_RADIUS);
 });
 
-it("puts a body to sleep once it has lain still on the debris long enough", () => {
+it("puts a body to sleep once it has lain within a few millimetres long enough", () => {
   const target = make();
   throwBall(target);
   const body = ball(target);
-  const hold = (speed = 0): void => {
-    body.setLinvel({ x: speed, y: 0 }, true);
+  let x = 5;
+  let angle = 0;
+  const hold = (move = 0, turn = 0): void => {
+    x += move;
+    angle += turn;
+    body.setTranslation({ x, y: 3 }, false);
+    body.setRotation(angle, false);
+    body.setLinvel({ x: 0, y: 0 }, false);
+    target.advance(0, { x: 0, y: 0 }, live, {
+      handles: handlesOf(target),
+      values: new Float32Array(6),
+      span: TIME_STEP,
+    });
+  };
+  for (let i = 0; i < REST_UPDATES; i++) hold();
+  expect(body.isSleeping()).toBe(false);
+  hold(0.05);
+  for (let i = 0; i < REST_UPDATES - 1; i++) hold();
+  expect(body.isSleeping()).toBe(false);
+  hold(0, 0.5);
+  const shake = (i: number): void => {
+    hold(i % 2 === 0 ? 0.002 : -0.002);
+  };
+  for (let i = 1; i < REST_UPDATES; i++) shake(i);
+  expect(body.isSleeping()).toBe(false);
+  shake(REST_UPDATES);
+  expect(body.isSleeping()).toBe(true);
+});
+
+it("sleeps a body that rests across the angle where Rapier wraps its rotation", () => {
+  const target = make();
+  throwBall(target);
+  const body = ball(target);
+  const hold = (angle: number): void => {
+    body.setTranslation({ x: 5, y: 3 }, false);
+    body.setRotation(angle, false);
+    body.setLinvel({ x: 0, y: 0 }, false);
     body.setAngvel(0, false);
     target.advance(0, { x: 0, y: 0 }, live, {
       handles: handlesOf(target),
@@ -187,11 +222,7 @@ it("puts a body to sleep once it has lain still on the debris long enough", () =
       span: TIME_STEP,
     });
   };
-  for (let i = 0; i < REST_UPDATES - 1; i++) hold();
-  expect(body.isSleeping()).toBe(false);
-  hold(5);
-  for (let i = 0; i < REST_UPDATES - 1; i++) hold();
-  expect(body.isSleeping()).toBe(false);
-  hold();
+  for (let i = 0; i <= REST_UPDATES; i++)
+    hold(Math.PI + (i % 2 === 0 ? 0.002 : -0.002));
   expect(body.isSleeping()).toBe(true);
 });

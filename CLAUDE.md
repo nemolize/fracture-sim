@@ -9,8 +9,10 @@ The app requires WebGPU for rendering. Rapier2D runs in a browser Web Worker at
 geometry and pose messages. The React canvas owns worker lifecycle, resize,
 pause, and motion input. GPU and worker failures stop the app with a notice.
 `src/sim/motion.ts` handles device sensors independently of the physics engine.
-Fragments too small to be bodies become debris: persistent Rapier circles kept by
-`src/rigid/debris.ts` outside the body list, sent to the renderer in the snapshot.
+Fragments too small to be bodies become debris: persistent circles outside the body
+list. By default a WebGPU compute solver on the main thread (`src/gpu/debris-solver.ts`,
+driven by `src/rigid/debris-coupling.ts`) moves them and gives the bodies one bounded
+impulse per update; `?debris=rapier` keeps them as Rapier circles (`src/rigid/debris.ts`).
 The old FEM solver, erosion model, material controls and mesh settings are gone.
 
 Coverage is 100% for pure TypeScript, including the real Rapier world. Browser

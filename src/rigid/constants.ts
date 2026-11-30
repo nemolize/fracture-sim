@@ -16,7 +16,8 @@ export const SEED_RADIUS = 0.011;
 export const SEED_GAP = 1.02;
 /** Height (m) above the seeded pile where the bodies wait; chosen empirically, no fixed source. */
 export const SEED_PARK_GAP = 0.3;
-/** A body slower than this (m/s, rad/s) counts as resting on the GPU debris; chosen empirically, no fixed source. */
-export const REST_SPEED = 0.1;
+/** A body staying within this move (m) and turn (rad) is resting on the GPU debris; chosen empirically, no fixed source. */
+export const REST_MOVE = 0.004;
+export const REST_TURN = 0.01;
 /** Updates a body must rest before it is put to sleep; chosen empirically, no fixed source. */
 export const REST_UPDATES = 60;

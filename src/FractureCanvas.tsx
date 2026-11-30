@@ -173,19 +173,17 @@ export const FractureCanvas = ({
         fail(response.message);
         return;
       }
-      const vertices = response.vertices;
-      if (vertices !== undefined) {
-        renderer?.dispose();
-        renderer = new RigidRenderer(
-          device,
-          format,
-          vertices,
-          response.snapshot.poses,
-          { width },
-        );
-      }
+      const { vertices } = response;
       const received = response.snapshot;
+      const installRenderer = (): void => {
+        if (vertices === undefined) return;
+        renderer?.dispose();
+        renderer = new RigidRenderer(device, format, vertices, received.poses, {
+          width,
+        });
+      };
       if (received.gpu === undefined) {
+        installRenderer();
         if (response.type !== "edited") pending = false;
         publish(received, response.type);
         return;
@@ -198,6 +196,7 @@ export const FractureCanvas = ({
           const next = await active.update(received);
           if (response.type === "frame") reaction = next;
           if (stopped) return;
+          installRenderer();
           publish(received, response.type);
           if (response.type !== "edited") pending = false;
           const now = performance.now();

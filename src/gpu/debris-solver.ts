@@ -57,6 +57,9 @@ export class DebrisSolver {
   private readonly bind: GPUBindGroup;
   private readonly pipelines = new Map<string, GPUComputePipeline>();
   private readonly errors: string[] = [];
+  private readonly onError = (event: GPUUncapturedErrorEvent): void => {
+    this.errors.push(event.error.message);
+  };
   private bodies = 0;
   private count = 0;
   private maxRadius = 0;
@@ -81,9 +84,7 @@ export class DebrisSolver {
       size: OUT_WORDS * 4,
       usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST,
     });
-    device.addEventListener("uncapturederror", (event) => {
-      this.errors.push(event.error.message);
-    });
+    device.addEventListener("uncapturederror", this.onError);
     const module = device.createShaderModule({ code: DEBRIS_WGSL });
     void module.getCompilationInfo().then((info) => {
       for (const message of info.messages)
@@ -180,6 +181,8 @@ export class DebrisSolver {
         input.spawns[s * SPAWN_STRIDE + 5] ?? 0,
       );
     }
+    if (this.count === 0)
+      return { reaction: new Float32Array(this.bodies * 3), maxSpeed: 0 };
     const cell = cellSize(
       this.maxRadius,
       input.width,
@@ -285,6 +288,7 @@ export class DebrisSolver {
   }
 
   dispose(): void {
+    this.device.removeEventListener("uncapturederror", this.onError);
     for (const buffer of [
       this.uniform,
       this.particles,

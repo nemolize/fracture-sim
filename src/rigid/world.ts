@@ -16,7 +16,8 @@ import {
 
 import { type BodyShape, centreExtent, createBodyShape } from "./body";
 import {
-  REST_SPEED,
+  REST_MOVE,
+  REST_TURN,
   REST_UPDATES,
   SEED_GAP,
   SEED_PARK_GAP,
@@ -64,7 +65,10 @@ export class RigidWorld {
   private readonly debris: DebrisSink;
   private readonly external: ExternalDebris | undefined;
   private reportedRevision = -1;
-  private readonly resting = new Map<number, number>();
+  private readonly resting = new Map<
+    number,
+    { x: number; y: number; angle: number; frames: number }
+  >();
   private readonly fracture: ImpactFracture;
   private readonly areaScale: number;
   geometryRevision = 0;
@@ -423,11 +427,23 @@ export class RigidWorld {
     reaction.handles.forEach((handle, k) => {
       const body = bodies.get(handle);
       if (body === undefined || body.isSleeping()) return;
+      const at = body.translation();
+      const angle = body.rotation();
+      const anchor = this.resting.get(body.handle);
       const still =
-        Math.hypot(body.linvel().x, body.linvel().y) < REST_SPEED &&
-        Math.abs(body.angvel()) < REST_SPEED;
-      const frames = still ? (this.resting.get(body.handle) ?? 0) + 1 : 0;
-      this.resting.set(body.handle, frames);
+        anchor !== undefined &&
+        Math.hypot(at.x - anchor.x, at.y - anchor.y) < REST_MOVE &&
+        Math.abs(
+          Math.atan2(
+            Math.sin(angle - anchor.angle),
+            Math.cos(angle - anchor.angle),
+          ),
+        ) < REST_TURN;
+      const frames = still ? anchor.frames + 1 : 0;
+      this.resting.set(
+        body.handle,
+        still ? { ...anchor, frames } : { x: at.x, y: at.y, angle, frames },
+      );
       if (frames >= REST_UPDATES) {
         this.resting.delete(body.handle);
         body.sleep();
