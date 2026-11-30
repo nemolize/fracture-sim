@@ -189,6 +189,14 @@ fn applySpawns(@builtin(global_invocation_id) gid: vec3u) {
 fn applyVelocity(i: u32) {
   let damp = mix(P.freeDamp, P.damping, pd[CONTACT + i].x);
   var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * damp;
+  // A circle resting on the floor, a wall or the ceiling takes its correction as position only: it does not rebound.
+  let r = pd[PROPS + i].x;
+  let p = pd[POS_A + i];
+  let edge = 1e-4;
+  if (p.y <= r + edge && v.y > 0.0) { v.y = 0.0; }
+  if (p.y >= P.height - r - edge && v.y < 0.0) { v.y = 0.0; }
+  if (p.x <= r + edge && v.x > 0.0) { v.x = 0.0; }
+  if (p.x >= P.width - r - edge && v.x < 0.0) { v.x = 0.0; }
   let speed = length(v);
   if (speed > P.vmax) { v = v * (P.vmax / speed); }
   pd[VEL + i] = v;
