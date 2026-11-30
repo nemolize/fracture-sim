@@ -83,6 +83,7 @@ it("solves the steps the worker took and returns the reaction for the next updat
   expect(inputs[1]?.steps).toBe(2);
   expect(inputs[1]?.gravity).toEqual({ x: 0, y: -9.8 });
   expect(inputs[1]?.friction).toBe(0.4);
+  expect(coupling.lastSpeed).toBe(1);
   expect(setBodies).toHaveBeenCalledOnce();
 });
 

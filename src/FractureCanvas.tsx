@@ -9,9 +9,11 @@ import {
 } from "@/gpu/camera";
 import { DebrisSolver } from "@/gpu/debris-solver";
 import { gpuContext } from "@/gpu/device";
+import { TIME_STEP } from "@/rigid/constants";
 import { DebrisCoupling } from "@/rigid/debris-coupling";
 import { debrisMode } from "@/rigid/debris-mode";
 import { PointerGesture } from "@/rigid/gesture";
+import { type MeasureHook, measureSeed } from "@/rigid/measure";
 import { RigidRenderer } from "@/rigid/renderer";
 import type {
   Reaction,
@@ -107,6 +109,45 @@ export const FractureCanvas = ({
     let coupling: DebrisCoupling | undefined;
     let reaction: Reaction | undefined;
     let chain: Promise<void> = Promise.resolve();
+    let requestLate: (now: number) => void = () => undefined;
+    const seed = measureSeed(location.search);
+    let sentAt = 0;
+    let publishedTime = 0;
+    const hook: MeasureHook | undefined =
+      seed === undefined
+        ? undefined
+        : {
+            samples: [],
+            latest: undefined,
+            action: (action) => {
+              send({ type: "action", action });
+            },
+            circles: () =>
+              solver === undefined
+                ? Promise.resolve(snapshot?.particles ?? new Float32Array(0))
+                : solver.read(),
+          };
+    Reflect.set(window, "simMeasure", hook);
+    const publish = (
+      received: Snapshot,
+      type: WorkerResponse["type"],
+    ): void => {
+      snapshot = received;
+      latest.current.onStats(received.stats);
+      if (hook === undefined) return;
+      hook.latest = received;
+      if (type !== "frame") return;
+      const now = performance.now();
+      hook.samples.push({
+        at: now,
+        steps: Math.round((received.stats.time - publishedTime) / TIME_STEP),
+        workerMs: received.stats.stepMs,
+        loopMs: now - sentAt,
+        speed: coupling?.lastSpeed ?? 0,
+        skipped: coupling?.skipped ?? 0,
+      });
+      publishedTime = received.stats.time;
+    };
     const meter = new FrameMeter((fps) => {
       latest.current.onFrameRate(fps);
     });
@@ -146,8 +187,7 @@ export const FractureCanvas = ({
       const received = response.snapshot;
       if (received.gpu === undefined) {
         if (response.type !== "edited") pending = false;
-        snapshot = received;
-        latest.current.onStats(received.stats);
+        publish(received, response.type);
         return;
       }
       solver ??= new DebrisSolver(device);
@@ -158,9 +198,15 @@ export const FractureCanvas = ({
           const next = await active.update(received);
           if (response.type === "frame") reaction = next;
           if (stopped) return;
-          snapshot = received;
-          latest.current.onStats(received.stats);
+          publish(received, response.type);
           if (response.type !== "edited") pending = false;
+          const now = performance.now();
+          if (
+            response.type === "frame" &&
+            previous !== null &&
+            now - previous >= TIME_STEP * 1000
+          )
+            requestLate(now);
         })
         .catch((error: unknown) => {
           if (!stopped)
@@ -239,36 +285,41 @@ export const FractureCanvas = ({
     };
     document.addEventListener("visibilitychange", resetClock);
 
-    const frame = (now: number): void => {
-      if (stopped) return;
+    const requestAdvance = (now: number): void => {
+      if (stopped || renderer === undefined || pending) return;
       const seconds =
         previous === null || document.hidden
           ? 0
           : Math.min((now - previous) / 1000, 0.1);
-      if (renderer !== undefined && !pending) {
-        const input = latest.current;
-        const visible = visibleHeight();
-        if (Math.abs(visible - sentHeight) > 1e-3) {
-          sentHeight = visible;
-          send({ type: "resize", visibleHeight: visible });
-        }
-        send({
-          type: "advance",
-          seconds: input.paused ? 0 : seconds,
-          gravity: tracker.gravity(
-            { ...input.settings, gravity: input.settings.environment.gravity },
-            now,
-          ),
-          materials: liveMaterials({
-            floor: input.settings.floorMaterial,
-            object: input.settings.material,
-          }),
-          ...(reaction === undefined ? {} : { reaction }),
-        });
-        reaction = undefined;
-        previous = now;
-        pending = true;
+      const input = latest.current;
+      const visible = visibleHeight();
+      if (Math.abs(visible - sentHeight) > 1e-3) {
+        sentHeight = visible;
+        send({ type: "resize", visibleHeight: visible });
       }
+      send({
+        type: "advance",
+        seconds: input.paused ? 0 : seconds,
+        gravity: tracker.gravity(
+          { ...input.settings, gravity: input.settings.environment.gravity },
+          now,
+        ),
+        materials: liveMaterials({
+          floor: input.settings.floorMaterial,
+          object: input.settings.material,
+        }),
+        ...(reaction === undefined ? {} : { reaction }),
+      });
+      reaction = undefined;
+      sentAt = performance.now();
+      previous = now;
+      pending = true;
+    };
+    requestLate = requestAdvance;
+
+    const frame = (now: number): void => {
+      if (stopped) return;
+      requestAdvance(now);
       if (renderer !== undefined && snapshot !== undefined) {
         renderer.draw(
           context.getCurrentTexture().createView(),
@@ -286,6 +337,7 @@ export const FractureCanvas = ({
     send({
       type: "init",
       debris: debrisMode(location.search),
+      ...(seed === undefined ? {} : { seed }),
       objectSize: { width: objectWidth, height: objectHeight },
       objectShape,
       visibleHeight: sentHeight,

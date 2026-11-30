@@ -1,7 +1,7 @@
 /** Consecutive calm updates before the solver stops; chosen empirically, no fixed source. */
 export const CALM_UPDATES = 30;
 /** Circle speed (m/s) under which an update counts as calm; chosen empirically, no fixed source. */
-export const CALM_SPEED = 0.05;
+export const CALM_SPEED = 0.5;
 
 export interface SleepInput {
   bodiesAwake: boolean;

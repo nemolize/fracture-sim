@@ -99,14 +99,12 @@ const solveSource = (direction: string, read: string, write: string): string =>
 
 export const ENTRY_POINTS = [
   "applySpawns",
-  "predict",
-  "clearGrid",
-  "binParticles",
-  "binBodies",
+  "markStart",
+  "substep",
+  "bin",
   "solveABMain",
   "solveBAMain",
-  "velocity",
-  "writeRender",
+  "finish",
 ] as const;
 
 if (ITERATIONS % 2 !== 0)
@@ -120,7 +118,7 @@ struct Params {
   dt: f32, cell: f32, mu: f32, relax: f32,
   gx: f32, gy: f32, width: f32, height: f32,
   damping: f32, alpha: f32, span: f32, vmax: f32,
-  rmax: f32, nSpawns: u32, pad0: u32, pad1: u32,
+  rmax: f32, nSpawns: u32, first: u32, pad1: u32,
 };
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -140,6 +138,7 @@ const POS_B = ${String(MAX_DEBRIS)}u;
 const PREV = ${String(2 * MAX_DEBRIS)}u;
 const VEL = ${String(3 * MAX_DEBRIS)}u;
 const PROPS = ${String(4 * MAX_DEBRIS)}u;
+const START = ${String(5 * MAX_DEBRIS)}u;
 const COUNTER = ${String(MAX_DEBRIS)}u;
 const ENTRY_BODY = ${String(MAX_DEBRIS + 4)}u;
 const ENTRY_NEXT = ${String(MAX_DEBRIS + 4 + ENTRY_CAPACITY)}u;
@@ -174,36 +173,30 @@ fn applySpawns(@builtin(global_invocation_id) gid: vec3u) {
   pd[PROPS + slot] = vec2f(spawns[o + 5u], spawns[o + 6u]);
 }
 
-@compute @workgroup_size(64)
-fn predict(@builtin(global_invocation_id) gid: vec3u) {
-  let i = gid.x;
-  if (i >= P.n) { return; }
-  let r = pd[PROPS + i].x;
-  let v = pd[VEL + i] + vec2f(P.gx, P.gy) * P.dt;
-  let p = pd[POS_A + i];
-  pd[PREV + i] = p;
-  pd[POS_A + i] = clamp(p + v * P.dt, vec2f(r), vec2f(P.width - r, P.height - r));
+fn applyVelocity(i: u32) {
+  var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * P.damping;
+  let speed = length(v);
+  if (speed > P.vmax) { v = v * (P.vmax / speed); }
   pd[VEL + i] = v;
 }
 
 @compute @workgroup_size(64)
-fn clearGrid(@builtin(global_invocation_id) gid: vec3u) {
-  if (gid.x < 2u * P.gw * P.gh) { atomicStore(&cells[gid.x], EMPTY); }
-  if (gid.x == 0u) { atomicStore(&lists[COUNTER], 0u); }
-}
-
-@compute @workgroup_size(64)
-fn binParticles(@builtin(global_invocation_id) gid: vec3u) {
+fn substep(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
-  if (i >= P.n) { return; }
-  let previous = atomicExchange(&cells[cellIndex(pd[POS_A + i])], i);
-  atomicStore(&lists[i], previous);
+  if (i < P.n) {
+    if (P.first == 0u) { applyVelocity(i); }
+    let r = pd[PROPS + i].x;
+    let v = pd[VEL + i] + vec2f(P.gx, P.gy) * P.dt;
+    let p = pd[POS_A + i];
+    pd[PREV + i] = p;
+    pd[POS_A + i] = clamp(p + v * P.dt, vec2f(r), vec2f(P.width - r, P.height - r));
+    pd[VEL + i] = v;
+  }
+  if (i < 2u * P.gw * P.gh) { atomicStore(&cells[i], EMPTY); }
+  if (i == 0u) { atomicStore(&lists[COUNTER], 0u); }
 }
 
-@compute @workgroup_size(64)
-fn binBodies(@builtin(global_invocation_id) gid: vec3u) {
-  let b = gid.x;
-  if (b >= P.nBodies) { return; }
+fn binBody(b: u32) {
   let pose = geo[b * 2u];
   let before = geo[b * 2u + 1u];
   let cs = normalize(mix(before.zw, pose.zw, P.alpha));
@@ -233,6 +226,16 @@ fn binBodies(@builtin(global_invocation_id) gid: vec3u) {
       atomicStore(&lists[ENTRY_NEXT + e], previous);
     }
   }
+}
+
+@compute @workgroup_size(64)
+fn bin(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i < P.n) {
+    let previous = atomicExchange(&cells[cellIndex(pd[POS_A + i])], i);
+    atomicStore(&lists[i], previous);
+  }
+  if (i < P.nBodies) { binBody(i); }
 }
 
 fn polygonContact(q: vec2f, start: u32, count: u32, r: f32, point: ptr<function, vec2f>) -> vec4f {
@@ -266,21 +269,19 @@ ${solveSource("AB", "POS_A", "POS_B")}
 ${solveSource("BA", "POS_B", "POS_A")}
 
 @compute @workgroup_size(64)
-fn velocity(@builtin(global_invocation_id) gid: vec3u) {
-  let i = gid.x;
-  if (i >= P.n) { return; }
-  var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * P.damping;
-  let speed = length(v);
-  if (speed > P.vmax) { v = v * (P.vmax / speed); }
-  pd[VEL + i] = v;
-  atomicMax(&out[SPEED_WORD], bitcast<u32>(min(speed, P.vmax)));
+fn markStart(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= P.n) { return; }
+  pd[START + gid.x] = pd[POS_A + gid.x];
 }
 
+// Speed is the net move over the update: per-substep speed is mostly solver jitter.
 @compute @workgroup_size(64)
-fn writeRender(@builtin(global_invocation_id) gid: vec3u) {
+fn finish(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= P.n) { return; }
+  applyVelocity(i);
   let p = pd[POS_A + i];
+  atomicMax(&out[SPEED_WORD], bitcast<u32>(length(p - pd[START + i]) / P.span));
   render[i * 3u] = p.x;
   render[i * 3u + 1u] = p.y;
   render[i * 3u + 2u] = 2.0 * pd[PROPS + i].x;

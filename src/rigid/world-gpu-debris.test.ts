@@ -4,7 +4,13 @@ import { afterEach, beforeAll, expect, it } from "vitest";
 import { DEFAULT_FLOOR_MATERIAL } from "@/sim/floor-material";
 import { DEFAULT_MATERIAL, liveMaterials } from "@/sim/material";
 
-import { SPAWN_STRIDE, TIME_STEP } from "./constants";
+import {
+  DEBRIS_STRIDE,
+  REST_UPDATES,
+  SEED_RADIUS,
+  SPAWN_STRIDE,
+  TIME_STEP,
+} from "./constants";
 import { DEFAULT_ENVIRONMENT } from "./environment";
 import { initializePhysics, RigidWorld } from "./world";
 
@@ -132,4 +138,54 @@ it("treats a reaction shorter than the body list as no push on the rest", () => 
     span: TIME_STEP,
   });
   expect(body.linvel().y).toBeCloseTo(before - 9.8 * TIME_STEP, 3);
+});
+
+it.each([true, false])(
+  "seeds a lattice and parks the bodies asleep above it (GPU %s)",
+  (gpu) => {
+    const target = make(gpu);
+    target.seedDebris(1000);
+    const snapshot = target.snapshot();
+    expect(snapshot.stats.particles).toBe(1000);
+    const first = gpu
+      ? snapshot.gpu?.spawned.subarray(1, 3)
+      : snapshot.particles.subarray(0, 2);
+    expect(first?.[1]).toBeCloseTo(SEED_RADIUS, 5);
+    const body = target["shapes"].find((shape) => !shape.fixed)?.body;
+    expect(body?.isSleeping()).toBe(true);
+    expect(body?.translation().x).toBeCloseTo(DEFAULT_ENVIRONMENT.width / 2, 6);
+    expect(body?.translation().y).toBeGreaterThan(0.3);
+  },
+);
+
+it("shifts the odd lattice rows and keeps every circle inside the box", () => {
+  const target = make(false);
+  target.seedDebris(1000);
+  const { particles } = target.snapshot();
+  let widest = 0;
+  for (let i = 0; i < particles.length; i += DEBRIS_STRIDE)
+    widest = Math.max(widest, particles[i] ?? 0);
+  expect(widest).toBeLessThanOrEqual(DEFAULT_ENVIRONMENT.width - SEED_RADIUS);
+});
+
+it("puts a body to sleep once it has lain still on the debris long enough", () => {
+  const target = make();
+  throwBall(target);
+  const body = ball(target);
+  const hold = (speed = 0): void => {
+    body.setLinvel({ x: speed, y: 0 }, true);
+    body.setAngvel(0, false);
+    target.advance(0, { x: 0, y: 0 }, live, {
+      revision: target.geometryRevision,
+      values: new Float32Array(6),
+      span: TIME_STEP,
+    });
+  };
+  for (let i = 0; i < REST_UPDATES - 1; i++) hold();
+  expect(body.isSleeping()).toBe(false);
+  hold(5);
+  for (let i = 0; i < REST_UPDATES - 1; i++) hold();
+  expect(body.isSleeping()).toBe(false);
+  hold();
+  expect(body.isSleeping()).toBe(true);
 });

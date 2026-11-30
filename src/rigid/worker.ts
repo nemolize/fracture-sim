@@ -40,6 +40,7 @@ onmessage = (event: MessageEvent<WorkerRequest>): void => {
           request.materials,
           request.debris === "gpu",
         );
+        if (request.seed !== undefined) world.seedDebris(request.seed);
         if (request.visibleHeight !== undefined)
           world.setVisibleHeight(request.visibleHeight);
         const vertices = world.vertices();

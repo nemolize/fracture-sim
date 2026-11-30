@@ -30,6 +30,7 @@ export class DebrisCoupling {
   private time = 0;
   private pending: Float32Array<ArrayBuffer>[] = [];
   skipped = 0;
+  lastSpeed = 0;
 
   constructor(port: SolverPort) {
     this.port = port;
@@ -73,6 +74,7 @@ export class DebrisCoupling {
       spawns,
       friction: gpu.friction,
     });
+    this.lastSpeed = result.maxSpeed;
     this.sleep.observe(result.maxSpeed);
     return {
       revision: gpu.geometryRevision,

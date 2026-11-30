@@ -79,6 +79,8 @@ it("writes one parameter block per substep at a fixed stride", () => {
   expect(floats[13]).toBe(1);
   expect(floats[16]).toBeCloseTo(0.01, 7);
   expect(ints[17]).toBe(6);
+  expect(ints[18]).toBe(0);
+  expect(new Uint32Array(buffer, 0)[18]).toBe(1);
   expect(new Float32Array(buffer, 0)[13]).toBe(0.25);
 });
 

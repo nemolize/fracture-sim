@@ -48,6 +48,7 @@ export type WorkerRequest =
   | {
       type: "init";
       debris?: "gpu" | "rapier";
+      seed?: number;
       environment?: EnvironmentSettings;
       materials?: WorldMaterials;
       objectSize?: ObjectSize;

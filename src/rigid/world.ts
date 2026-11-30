@@ -16,6 +16,11 @@ import {
 
 import { type BodyShape, centreExtent, createBodyShape } from "./body";
 import {
+  REST_SPEED,
+  REST_UPDATES,
+  SEED_GAP,
+  SEED_PARK_GAP,
+  SEED_RADIUS,
   TIME_STEP,
   WAKE_GRAVITY_DELTA,
   WAKE_GRAVITY_SMOOTHING,
@@ -59,6 +64,7 @@ export class RigidWorld {
   private readonly debris: DebrisSink;
   private readonly external: ExternalDebris | undefined;
   private reportedRevision = -1;
+  private readonly resting = new Map<number, number>();
   private readonly fracture: ImpactFracture;
   private readonly areaScale: number;
   geometryRevision = 0;
@@ -141,6 +147,39 @@ export class RigidWorld {
     // New floor contacts wake bodies, so initialize them before sleeping.
     this.world.step();
     plate.sleep();
+  }
+
+  seedDebris(count: number): void {
+    const dx = 2 * SEED_RADIUS * SEED_GAP;
+    const dy = Math.sqrt(3) * SEED_RADIUS * SEED_GAP;
+    const { width } = this.environment;
+    const perRow = Math.floor((width - 2 * SEED_RADIUS) / dx);
+    const mass = this.arealDensity * Math.PI * SEED_RADIUS ** 2;
+    let top = 0;
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / perRow);
+      const x = SEED_RADIUS + (i % perRow) * dx + (row % 2 === 1 ? dx / 2 : 0);
+      const y = SEED_RADIUS + row * dy;
+      top = Math.max(top, y + SEED_RADIUS);
+      this.debris.spawn({
+        position: { x: Math.min(x, width - SEED_RADIUS), y },
+        velocity: { x: 0, y: 0 },
+        angularVelocity: 0,
+        radius: SEED_RADIUS,
+        mass,
+        friction: this.live.object.friction,
+        restitution: this.live.object.restitution,
+      });
+    }
+    for (const { body, polygon, fixed } of this.shapes) {
+      if (fixed) continue;
+      const extent = centreExtent(polygon);
+      body.setTranslation(
+        { x: width / 2, y: top + SEED_PARK_GAP + extent.bottom },
+        true,
+      );
+      body.sleep();
+    }
   }
 
   setVisibleHeight(visible: number): void {
@@ -381,6 +420,16 @@ export class RigidWorld {
     const strength = Math.hypot(gravity.x, gravity.y);
     this.dynamicShapes().forEach(({ body }, k) => {
       if (body.isSleeping()) return;
+      const still =
+        Math.hypot(body.linvel().x, body.linvel().y) < REST_SPEED &&
+        Math.abs(body.angvel()) < REST_SPEED;
+      const frames = still ? (this.resting.get(body.handle) ?? 0) + 1 : 0;
+      this.resting.set(body.handle, frames);
+      if (frames >= REST_UPDATES) {
+        this.resting.delete(body.handle);
+        body.sleep();
+        return;
+      }
       const origin = body.translation();
       const centre = body.worldCom();
       const impulse = boundedImpulse(
@@ -400,8 +449,8 @@ export class RigidWorld {
         strength,
       );
       if (impulse.x === 0 && impulse.y === 0 && impulse.torque === 0) return;
-      body.applyImpulse({ x: impulse.x, y: impulse.y }, true);
-      body.applyTorqueImpulse(impulse.torque, true);
+      body.applyImpulse({ x: impulse.x, y: impulse.y }, false);
+      body.applyTorqueImpulse(impulse.torque, false);
     });
   }
 

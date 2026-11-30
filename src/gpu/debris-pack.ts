@@ -99,6 +99,7 @@ export const packSubsteps = (params: SubstepParams): ArrayBuffer => {
       4,
     );
     ints[17] = params.spawns;
+    ints[18] = s === 0 ? 1 : 0;
   }
   return buffer;
 };

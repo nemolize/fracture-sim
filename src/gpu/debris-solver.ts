@@ -70,13 +70,13 @@ export class DebrisSolver {
       size: UNIFORM_STRIDE * MAX_SUBSTEPS,
       usage: BufferUsage.UNIFORM | BufferUsage.COPY_DST,
     });
-    this.particles = make(5 * MAX_DEBRIS * 8);
+    this.particles = make(6 * MAX_DEBRIS * 8);
     this.cells = make(2 * MAX_CELLS * 4);
     this.lists = make((MAX_DEBRIS + 4 + 2 * ENTRY_CAPACITY) * 4);
     this.out = make(OUT_WORDS * 4, BufferUsage.COPY_SRC);
     this.geo = make((3 * MAX_BODIES + MAX_GPU_VERTICES) * 16);
     this.spawnBuffer = make(MAX_DEBRIS * SPAWN_STRIDE * 4);
-    this.render = make(MAX_DEBRIS * 12);
+    this.render = make(MAX_DEBRIS * 12, BufferUsage.COPY_SRC);
     this.staging = device.createBuffer({
       size: OUT_WORDS * 4,
       usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST,
@@ -232,21 +232,23 @@ export class DebrisSolver {
       pass.dispatchWorkgroups(groups(work));
     };
     dispatch("applySpawns", spawns, 0);
+    dispatch("markStart", this.count, 0);
     for (let s = 0; s < substeps; s++) {
       const offset = s * UNIFORM_STRIDE;
-      dispatch("predict", this.count, offset);
-      dispatch("clearGrid", 2 * gridWidth * gridHeight, offset);
-      dispatch("binParticles", this.count, offset);
-      dispatch("binBodies", this.bodies, offset);
+      dispatch(
+        "substep",
+        Math.max(this.count, 2 * gridWidth * gridHeight),
+        offset,
+      );
+      dispatch("bin", Math.max(this.count, this.bodies), offset);
       for (let it = 0; it < ITERATIONS; it++)
         dispatch(
           it % 2 === 0 ? "solveABMain" : "solveBAMain",
           this.count,
           offset,
         );
-      dispatch("velocity", this.count, offset);
     }
-    dispatch("writeRender", this.count, 0);
+    dispatch("finish", this.count, 0);
     pass.end();
     encoder.copyBufferToBuffer(this.out, 0, this.staging, 0, OUT_WORDS * 4);
     device.queue.submit([encoder.finish()]);
@@ -264,6 +266,22 @@ export class DebrisSolver {
     for (let k = 0; k < reaction.length; k++)
       reaction[k] = (sums[k] ?? 0) / IMPULSE_SCALE;
     return { reaction, maxSpeed };
+  }
+
+  async read(): Promise<Float32Array<ArrayBuffer>> {
+    const size = this.count * 12;
+    const copy = this.device.createBuffer({
+      size: Math.max(size, 16),
+      usage: BufferUsage.MAP_READ | BufferUsage.COPY_DST,
+    });
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(this.render, 0, copy, 0, Math.max(size, 16));
+    this.device.queue.submit([encoder.finish()]);
+    await copy.mapAsync(MAP_MODE_READ);
+    const out = new Float32Array(copy.getMappedRange().slice(0, size));
+    copy.unmap();
+    copy.destroy();
+    return out;
   }
 
   dispose(): void {
