@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 
 import { DEBRIS_STRIDE, MAX_DEBRIS, TIME_STEP } from "./constants";
+import { DebrisRegistry } from "./debris";
 import { DEFAULT_ENVIRONMENT } from "./environment";
 import { GlassWorld } from "./glass-world";
 import { live } from "./live";
@@ -20,6 +21,12 @@ afterEach(() => {
 const makeWorld = () => {
   world = new GlassWorld(undefined, PLATE);
   return world;
+};
+
+const registry = (target: GlassWorld): DebrisRegistry => {
+  const debris = target["debris"];
+  if (!(debris instanceof DebrisRegistry)) throw new Error("Not Rapier debris");
+  return debris;
 };
 
 const dust = (x: number, y: number, mass = 1, speed = 0) => ({
@@ -110,7 +117,7 @@ it("wakes resting debris when gravity turns", () => {
   const target = makeWorld();
   target["debris"].spawn(dust(5, 0.5));
   advance(target, 240);
-  const circle = () => target["debris"]["slots"][0]?.body;
+  const circle = () => registry(target)["slots"][0]?.body;
   expect(circle()?.isSleeping()).toBe(true);
   for (let i = 0; i < 30; i++)
     target.advance(TIME_STEP, { x: 4, y: -9 }, live(12));
@@ -125,7 +132,7 @@ it("applies a changed object material to existing debris", () => {
     GRAVITY,
     live(12, { object: { friction: 0.9, restitution: 0.3 } }),
   );
-  const collider = target["debris"]["slots"][0]?.body.collider(0);
+  const collider = registry(target)["slots"][0]?.body.collider(0);
   expect(collider?.friction()).toBeCloseTo(0.9, 6);
   expect(collider?.restitution()).toBeCloseTo(0.3, 6);
 });

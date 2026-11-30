@@ -10,3 +10,4 @@ export const DEBRIS_STRIDE = 3;
 export const WAKE_GRAVITY_DELTA = 0.05;
 /** Time constant (s) of the gravity average that the wake test reads; chosen empirically, no fixed source. */
 export const WAKE_GRAVITY_SMOOTHING = 0.1;
+export const SPAWN_STRIDE = 7;

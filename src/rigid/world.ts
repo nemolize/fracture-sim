@@ -1,5 +1,6 @@
 import RAPIER from "@dimforge/rapier2d-compat";
 
+import { packBodies } from "@/gpu/debris-pack";
 import { DEFAULT_FLOOR_MATERIAL } from "@/sim/floor-material";
 import {
   arealDensity,
@@ -19,13 +20,14 @@ import {
   WAKE_GRAVITY_DELTA,
   WAKE_GRAVITY_SMOOTHING,
 } from "./constants";
-import { DebrisRegistry } from "./debris";
+import { DebrisRegistry, type DebrisSink } from "./debris";
 import {
   DEFAULT_ENVIRONMENT,
   type EnvironmentSettings,
   validateEnvironment,
   worldScale,
 } from "./environment";
+import { ExternalDebris } from "./external-debris";
 import { ImpactFracture, MAX_BODIES } from "./fracture";
 import { RigidTools } from "./interactions";
 import { objectPolygon, type ObjectShape } from "./object-shape";
@@ -36,8 +38,9 @@ import {
   validateObjectSize,
 } from "./object-size";
 import { GLASS_COLOR } from "./palette";
+import { boundedImpulse } from "./reaction";
 import { limitVelocity, type ToolAction } from "./tools";
-import type { Snapshot } from "./types";
+import type { GpuFrame, Reaction, Snapshot } from "./types";
 
 const WALL_HALF_HEIGHT = 100;
 const sameSurface = (a: Surface, b: Surface): boolean =>
@@ -53,7 +56,9 @@ export class RigidWorld {
   private readonly world: RAPIER.World;
   private readonly shapes: BodyShape[] = [];
   private readonly tools: RigidTools;
-  private readonly debris: DebrisRegistry;
+  private readonly debris: DebrisSink;
+  private readonly external: ExternalDebris | undefined;
+  private reportedRevision = -1;
   private readonly fracture: ImpactFracture;
   private readonly areaScale: number;
   geometryRevision = 0;
@@ -77,6 +82,7 @@ export class RigidWorld {
       floor: DEFAULT_FLOOR_MATERIAL,
       object: DEFAULT_MATERIAL,
     },
+    gpuDebris = false,
   ) {
     validateEnvironment(environment);
     validateMaterial(materials.object);
@@ -91,7 +97,8 @@ export class RigidWorld {
     this.wakeGravity = { x: 0, y: -environment.gravity };
     this.averageGravity = { ...this.wakeGravity };
     this.world = new RAPIER.World({ ...this.wakeGravity });
-    this.debris = new DebrisRegistry(this.world);
+    this.external = gpuDebris ? new ExternalDebris() : undefined;
+    this.debris = this.external ?? new DebrisRegistry(this.world);
     this.fracture = new ImpactFracture(
       materials.object.minFragmentArea * this.areaScale,
       this.debris,
@@ -321,8 +328,10 @@ export class RigidWorld {
     seconds: number,
     gravity: { x: number; y: number },
     materials: LiveMaterials = this.live,
+    reaction?: Reaction,
   ): Snapshot {
     this.applyMaterials(materials);
+    if (reaction !== undefined) this.applyReaction(reaction, gravity);
     this.world.gravity = gravity;
     // A raw sample as the reference would bounce between noise extremes, so average first.
     const blend =
@@ -358,6 +367,71 @@ export class RigidWorld {
     }
     if (steps > 0) this.stepMs = (performance.now() - start) / steps;
     return this.snapshot();
+  }
+
+  private dynamicShapes(): BodyShape[] {
+    return this.shapes.filter((shape) => !shape.fixed);
+  }
+
+  private applyReaction(
+    reaction: Reaction,
+    gravity: { x: number; y: number },
+  ): void {
+    if (reaction.revision !== this.geometryRevision) return;
+    const strength = Math.hypot(gravity.x, gravity.y);
+    this.dynamicShapes().forEach(({ body }, k) => {
+      if (body.isSleeping()) return;
+      const origin = body.translation();
+      const centre = body.worldCom();
+      const impulse = boundedImpulse(
+        {
+          x: reaction.values[k * 3] ?? 0,
+          y: reaction.values[k * 3 + 1] ?? 0,
+          torque: reaction.values[k * 3 + 2] ?? 0,
+        },
+        {
+          mass: body.mass(),
+          inertia: body.effectiveAngularInertia(),
+          velocity: body.linvel(),
+          angularVelocity: body.angvel(),
+          centreOffset: { x: centre.x - origin.x, y: centre.y - origin.y },
+        },
+        reaction.span,
+        strength,
+      );
+      if (impulse.x === 0 && impulse.y === 0 && impulse.torque === 0) return;
+      body.applyImpulse({ x: impulse.x, y: impulse.y }, true);
+      body.applyTorqueImpulse(impulse.torque, true);
+    });
+  }
+
+  private gpuFrame(): GpuFrame | undefined {
+    if (this.external === undefined) return undefined;
+    const { spawned, friction } = this.external.drain();
+    const frame: GpuFrame = {
+      spawned,
+      friction,
+      gravity: { x: this.world.gravity.x, y: this.world.gravity.y },
+      wakeRevision: this.external.wakeRevision,
+      geometryRevision: this.geometryRevision,
+      width: this.environment.width,
+      height: this.environment.height,
+    };
+    if (this.reportedRevision !== this.geometryRevision) {
+      this.reportedRevision = this.geometryRevision;
+      const poseIndex: number[] = [];
+      const polygons: BodyShape["polygon"][] = [];
+      this.shapes.forEach((shape, index) => {
+        if (shape.fixed) return;
+        poseIndex.push(index);
+        polygons.push(shape.polygon);
+      });
+      frame.geometry = {
+        ...packBodies(polygons),
+        poseIndex: Uint32Array.from(poseIndex),
+      };
+    }
+    return frame;
   }
 
   private returnSunkBodies(): void {
@@ -399,8 +473,10 @@ export class RigidWorld {
         if (body.isSleeping()) sleeping++;
       }
     });
+    const gpu = this.gpuFrame();
     return {
       poses,
+      ...(gpu === undefined ? {} : { gpu }),
       particles: this.debris.snapshot(),
       stats: {
         bodies,

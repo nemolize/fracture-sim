@@ -14,6 +14,16 @@ export interface DebrisSpec {
   restitution: number;
 }
 
+export interface DebrisSink {
+  readonly size: number;
+  readonly mass: number;
+  spawn(spec: DebrisSpec): void;
+  setSurface(friction: number, restitution: number): void;
+  wake(): void;
+  contain(width: number, height: number): void;
+  snapshot(): Float32Array<ArrayBuffer>;
+}
+
 interface Debris {
   body: RAPIER.RigidBody;
   radius: number;
@@ -21,7 +31,7 @@ interface Debris {
 }
 
 /** Circles outside `BodyShape` and `MAX_BODIES`; at capacity the oldest goes, mass included. */
-export class DebrisRegistry {
+export class DebrisRegistry implements DebrisSink {
   private readonly world: RAPIER.World;
   private readonly slots: Debris[] = [];
   private oldest = 0;

@@ -7,10 +7,14 @@ import {
   pointerToWorld,
   visibleWorldHeight,
 } from "@/gpu/camera";
+import { DebrisSolver } from "@/gpu/debris-solver";
 import { gpuContext } from "@/gpu/device";
+import { DebrisCoupling } from "@/rigid/debris-coupling";
+import { debrisMode } from "@/rigid/debris-mode";
 import { PointerGesture } from "@/rigid/gesture";
 import { RigidRenderer } from "@/rigid/renderer";
 import type {
+  Reaction,
   Snapshot,
   WorkerRequest,
   WorkerResponse,
@@ -99,6 +103,10 @@ export const FractureCanvas = ({
     let previous: number | null = null;
     let animation = 0;
     let drawn: Snapshot | undefined;
+    let solver: DebrisSolver | undefined;
+    let coupling: DebrisCoupling | undefined;
+    let reaction: Reaction | undefined;
+    let chain: Promise<void> = Promise.resolve();
     const meter = new FrameMeter((fps) => {
       latest.current.onFrameRate(fps);
     });
@@ -135,9 +143,29 @@ export const FractureCanvas = ({
           { width },
         );
       }
-      if (response.type !== "edited") pending = false;
-      snapshot = response.snapshot;
-      latest.current.onStats(response.snapshot.stats);
+      const received = response.snapshot;
+      if (received.gpu === undefined) {
+        if (response.type !== "edited") pending = false;
+        snapshot = received;
+        latest.current.onStats(received.stats);
+        return;
+      }
+      solver ??= new DebrisSolver(device);
+      coupling ??= new DebrisCoupling(solver);
+      const active = coupling;
+      chain = chain
+        .then(async () => {
+          const next = await active.update(received);
+          if (response.type === "frame") reaction = next;
+          if (stopped) return;
+          snapshot = received;
+          latest.current.onStats(received.stats);
+          if (response.type !== "edited") pending = false;
+        })
+        .catch((error: unknown) => {
+          if (!stopped)
+            fail(error instanceof Error ? error.message : String(error));
+        });
     };
     const gesture = new PointerGesture((action) => {
       send({ type: "action", action });
@@ -235,7 +263,9 @@ export const FractureCanvas = ({
             floor: input.settings.floorMaterial,
             object: input.settings.material,
           }),
+          ...(reaction === undefined ? {} : { reaction }),
         });
+        reaction = undefined;
         previous = now;
         pending = true;
       }
@@ -243,7 +273,9 @@ export const FractureCanvas = ({
         renderer.draw(
           context.getCurrentTexture().createView(),
           snapshot.poses,
-          snapshot.particles,
+          solver === undefined
+            ? snapshot.particles
+            : { buffer: solver.render, count: solver.circles },
           canvas,
         );
       }
@@ -253,6 +285,7 @@ export const FractureCanvas = ({
     };
     send({
       type: "init",
+      debris: debrisMode(location.search),
       objectSize: { width: objectWidth, height: objectHeight },
       objectShape,
       visibleHeight: sentHeight,
@@ -277,6 +310,10 @@ export const FractureCanvas = ({
       observer.disconnect();
       cancelAnimationFrame(resizeFrame);
       renderer?.dispose();
+      const retiring = solver;
+      void chain.then(() => {
+        retiring?.dispose();
+      });
       context.unconfigure();
       document.removeEventListener("visibilitychange", resetClock);
     };

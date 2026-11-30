@@ -38,6 +38,9 @@ export default defineConfig({
         "src/FractureCanvas.tsx",
         // WebGPU render pipeline, driven by e2e-tests/rigid.spec.ts.
         "src/rigid/renderer.ts",
+        // WebGPU compute solver and its shader, driven by e2e-tests/debris-gpu.spec.ts.
+        "src/gpu/debris-solver.ts",
+        "src/gpu/debris-shader.ts",
         // Worker entry point, exercised through both the app and harness in e2e-tests/rigid.spec.ts.
         "src/rigid/worker.ts",
         // Browser harness driven by e2e-tests/rigid.spec.ts.
