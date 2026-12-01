@@ -207,6 +207,27 @@ it("puts a body to sleep once it has lain within a few millimetres long enough",
   expect(body.isSleeping()).toBe(true);
 });
 
+it("keeps a grabbed body awake however long it lies still, and sleeps it once released", () => {
+  const target = make();
+  throwBall(target);
+  const body = ball(target);
+  const hold = (): void => {
+    body.setTranslation({ x: 5, y: 3 }, false);
+    body.setLinvel({ x: 0, y: 0 }, false);
+    target.advance(0, { x: 0, y: 0 }, live, {
+      handles: handlesOf(target),
+      values: new Float32Array(6),
+      span: TIME_STEP,
+    });
+  };
+  target.apply({ type: "grab", point: { x: 5, y: 3 } });
+  for (let i = 0; i <= REST_UPDATES + 5; i++) hold();
+  expect(body.isSleeping()).toBe(false);
+  target.apply({ type: "release", velocity: { x: 0, y: 0 } });
+  hold();
+  expect(body.isSleeping()).toBe(true);
+});
+
 it("sleeps a body that rests across the angle where Rapier wraps its rotation", () => {
   const target = make();
   throwBall(target);

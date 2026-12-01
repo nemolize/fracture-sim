@@ -444,7 +444,7 @@ export class RigidWorld {
         body.handle,
         still ? { ...anchor, frames } : { x: at.x, y: at.y, angle, frames },
       );
-      if (frames >= REST_UPDATES) {
+      if (frames >= REST_UPDATES && !this.tools.holds(body)) {
         this.resting.delete(body.handle);
         body.sleep();
         return;
