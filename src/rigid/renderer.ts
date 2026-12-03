@@ -39,6 +39,11 @@ struct Vertex { @builtin(position) position: vec4f, @location(0) local: vec2f };
 }
 `;
 
+export interface GpuParticles {
+  buffer: GPUBuffer;
+  count: number;
+}
+
 export class RigidRenderer {
   private readonly device: GPUDevice;
   private readonly vertices: GPUBuffer;
@@ -48,6 +53,7 @@ export class RigidRenderer {
   private readonly pipeline: GPURenderPipeline;
   private readonly particles: GPUBuffer;
   private readonly particleGroup: GPUBindGroup;
+  private externalGroup: { buffer: GPUBuffer; group: GPUBindGroup } | undefined;
   private readonly particlePipeline: GPURenderPipeline;
   private readonly count: number;
   private readonly bounds: Pick<EnvironmentSettings, "width">;
@@ -132,11 +138,13 @@ export class RigidRenderer {
   draw(
     target: GPUTextureView,
     poses: Float32Array<ArrayBuffer>,
-    particles: Float32Array<ArrayBuffer>,
+    particles: Float32Array<ArrayBuffer> | GpuParticles,
     canvas: { width: number; height: number },
   ): void {
     this.device.queue.writeBuffer(this.poses, 0, poses);
-    this.device.queue.writeBuffer(this.particles, 0, particles);
+    const external = particles instanceof Float32Array ? undefined : particles;
+    if (particles instanceof Float32Array)
+      this.device.queue.writeBuffer(this.particles, 0, particles);
     this.device.queue.writeBuffer(
       this.view,
       0,
@@ -163,10 +171,35 @@ export class RigidRenderer {
     pass.setVertexBuffer(0, this.vertices);
     pass.draw(this.count);
     pass.setPipeline(this.particlePipeline);
-    pass.setBindGroup(0, this.particleGroup);
-    pass.draw(6, particles.length / DEBRIS_STRIDE);
+    pass.setBindGroup(
+      0,
+      external === undefined
+        ? this.particleGroup
+        : this.groupFor(external.buffer),
+    );
+    pass.draw(
+      6,
+      particles instanceof Float32Array
+        ? particles.length / DEBRIS_STRIDE
+        : particles.count,
+    );
     pass.end();
     this.device.queue.submit([encoder.finish()]);
+  }
+
+  private groupFor(buffer: GPUBuffer): GPUBindGroup {
+    if (this.externalGroup?.buffer !== buffer)
+      this.externalGroup = {
+        buffer,
+        group: this.device.createBindGroup({
+          layout: this.particlePipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer } },
+            { binding: 1, resource: { buffer: this.view } },
+          ],
+        }),
+      };
+    return this.externalGroup.group;
   }
 
   dispose(): void {

@@ -87,9 +87,11 @@ Voronoi edge length must fit the energy budget; pieces smaller than the minimum 
 square of the world scale below ×1) are rejected. A hit creates at most 40 pieces.
 
 A piece under twice the minimum fragment area (0.02 m² by default, scaled the same way) is
-not worth a rigid body: it becomes debris, a circle of the same area in the Rapier world that
-stays until it is replaced. Debris collides with the floor, bodies and other debris, so it piles up,
-supports bodies and pushes them; it is never grabbed or split, and a debris contact does not crack
+not worth a rigid body: it becomes debris, a circle of the same area that stays until it is
+replaced. A WebGPU compute pass moves the circles and Rapier keeps the bodies; `?debris=rapier`
+runs them as Rapier circles instead. Debris collides with the floor, bodies and other debris, so it
+piles up, supports bodies and pushes them (the push on a body is bounded per update, and the GPU
+circles ignore the restitution setting); it is never grabbed or split, and a debris contact does not crack
 a body. The parent's mass is shared among all its pieces, solid and debris, in proportion to
 area, so a split conserves mass; the largest piece always stays a body. A body already under
 that area cannot split: a hit past the same narrowest-width threshold turns it whole into one

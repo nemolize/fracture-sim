@@ -12,6 +12,19 @@ const buffers = (
   snapshot.poses.buffer,
   snapshot.particles.buffer,
   ...(vertices === undefined ? [] : [vertices.buffer]),
+  ...(snapshot.gpu === undefined
+    ? []
+    : [
+        snapshot.gpu.spawned.buffer,
+        ...(snapshot.gpu.geometry === undefined
+          ? []
+          : [
+              snapshot.gpu.geometry.meta.buffer,
+              snapshot.gpu.geometry.vertices.buffer,
+              snapshot.gpu.geometry.poseIndex.buffer,
+              snapshot.gpu.geometry.handles.buffer,
+            ]),
+      ]),
 ];
 
 onmessage = (event: MessageEvent<WorkerRequest>): void => {
@@ -26,7 +39,9 @@ onmessage = (event: MessageEvent<WorkerRequest>): void => {
           request.objectSize,
           request.objectShape,
           request.materials,
+          request.debris === "gpu",
         );
+        if (request.seed !== undefined) world.seedDebris(request.seed);
         if (request.visibleHeight !== undefined)
           world.setVisibleHeight(request.visibleHeight);
         const vertices = world.vertices();
@@ -55,6 +70,7 @@ onmessage = (event: MessageEvent<WorkerRequest>): void => {
             request.seconds,
             request.gravity,
             request.materials,
+            request.reaction,
           );
           if (revision !== world.geometryRevision) {
             const vertices = world.vertices();

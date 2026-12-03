@@ -26,7 +26,7 @@ import type { Piece } from "@/sim/split";
 import type { Vec2 } from "@/sim/vec2";
 
 import { type BodyShape, polygonCollider } from "./body";
-import type { DebrisRegistry } from "./debris";
+import type { DebrisSink } from "./debris";
 import { type BodyMotion, contactMotion, impactEnergy } from "./impact-energy";
 
 export const MAX_BODIES = 2000;
@@ -47,9 +47,9 @@ export class ImpactFracture {
   readonly lastCrush = new WeakMap<BodyShape, CrushHit>();
 
   private minFragmentArea: number;
-  private readonly debris: DebrisRegistry;
+  private readonly debris: DebrisSink;
 
-  constructor(minFragmentArea: number, debris: DebrisRegistry) {
+  constructor(minFragmentArea: number, debris: DebrisSink) {
     this.minFragmentArea = minFragmentArea;
     this.debris = debris;
   }

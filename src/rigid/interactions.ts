@@ -118,6 +118,10 @@ export class RigidTools {
     this.grab = null;
   }
 
+  holds(body: RAPIER.RigidBody): boolean {
+    return this.grab?.body === body;
+  }
+
   detach(body: RAPIER.RigidBody): void {
     if (this.grab?.body !== body) return;
     this.world.removeRigidBody(this.grab.pointer);

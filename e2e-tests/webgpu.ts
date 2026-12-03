@@ -22,6 +22,12 @@ export const webgpuArgs = hardware
       "--disable-vulkan-surface",
     ];
 
+/**
+ * The headless shell has no hardware GPU path; on hardware the full Chromium
+ * runs in its new headless mode, where `requestAdapter()` stays alive.
+ */
+export const webgpuChannel = hardware ? { channel: "chromium" } : {};
+
 const icd = path.join(
   path.dirname(chromium.executablePath()),
   "vk_swiftshader_icd.json",

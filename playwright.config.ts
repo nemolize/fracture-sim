@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import { isPreviewTarget } from "./e2e-tests/target";
-import { webgpuArgs, webgpuEnv } from "./e2e-tests/webgpu";
+import { webgpuArgs, webgpuChannel, webgpuEnv } from "./e2e-tests/webgpu";
 import { localServerURL } from "./port";
 
 const isCI = Boolean(process.env["CI"]);
@@ -22,6 +22,7 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
+        ...webgpuChannel,
         launchOptions: {
           args: webgpuArgs,
           env: { ...process.env, ...webgpuEnv },
