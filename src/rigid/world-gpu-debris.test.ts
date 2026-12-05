@@ -174,7 +174,7 @@ it("shifts the odd lattice rows and keeps every circle inside the box", () => {
   expect(widest).toBeLessThanOrEqual(DEFAULT_ENVIRONMENT.width - SEED_RADIUS);
 });
 
-it("puts a body to sleep once it has lain within a few millimetres long enough", () => {
+it("puts a body to sleep once it has lain within the rest distance long enough", () => {
   const target = make();
   throwBall(target);
   const body = ball(target);
@@ -204,6 +204,25 @@ it("puts a body to sleep once it has lain within a few millimetres long enough",
   for (let i = 1; i < REST_UPDATES; i++) shake(i);
   expect(body.isSleeping()).toBe(false);
   shake(REST_UPDATES);
+  expect(body.isSleeping()).toBe(true);
+});
+
+it("sleeps a body that jitters by a few millimetres, as one resting on the pile does", () => {
+  const target = make();
+  throwBall(target);
+  const body = ball(target);
+  const hold = (i: number): void => {
+    body.setTranslation({ x: 5 + (i % 2 === 0 ? 0 : 0.008), y: 3 }, false);
+    body.setLinvel({ x: 0, y: 0 }, false);
+    target.advance(0, { x: 0, y: 0 }, live, {
+      handles: handlesOf(target),
+      values: new Float32Array(6),
+      span: TIME_STEP,
+    });
+  };
+  for (let i = 0; i < REST_UPDATES; i++) hold(i);
+  expect(body.isSleeping()).toBe(false);
+  hold(REST_UPDATES);
   expect(body.isSleeping()).toBe(true);
 });
 
