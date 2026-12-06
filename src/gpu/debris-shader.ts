@@ -2,6 +2,7 @@ import { MAX_DEBRIS } from "@/rigid/constants";
 import { MAX_BODIES } from "@/rigid/fracture";
 
 import {
+  CORRECTION_SPEED_CAP,
   ENTRY_CAPACITY,
   IMPULSE_SCALE,
   ITERATIONS,
@@ -147,6 +148,7 @@ const EMPTY = 0xffffffffu;
 const POS_A = 0u;
 const POS_B = ${String(MAX_DEBRIS)}u;
 const PREV = ${String(2 * MAX_DEBRIS)}u;
+const CORRECTION_SPEED_CAP = ${String(CORRECTION_SPEED_CAP)}f;
 const VEL = ${String(3 * MAX_DEBRIS)}u;
 const PROPS = ${String(4 * MAX_DEBRIS)}u;
 const START = ${String(5 * MAX_DEBRIS)}u;
@@ -188,7 +190,11 @@ fn applySpawns(@builtin(global_invocation_id) gid: vec3u) {
 
 fn applyVelocity(i: u32) {
   let damp = mix(P.freeDamp, P.damping, pd[CONTACT + i].x);
-  var v = (pd[POS_A + i] - pd[PREV + i]) / P.dt * damp;
+  let predicted = pd[VEL + i];
+  var correction = (pd[POS_A + i] - pd[PREV + i]) / P.dt - predicted;
+  let correctionSpeed = length(correction);
+  if (correctionSpeed > CORRECTION_SPEED_CAP) { correction = correction * (CORRECTION_SPEED_CAP / correctionSpeed); }
+  var v = (predicted + correction) * damp;
   // A circle resting on the floor, a wall or the ceiling takes its correction as position only: it does not rebound.
   let r = pd[PROPS + i].x;
   let p = pd[POS_A + i];

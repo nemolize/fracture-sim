@@ -9,6 +9,8 @@ export const MAX_STEPS = 6;
 export const SUBSTEPS = 12;
 export const ITERATIONS = 2;
 export const MAX_SUBSTEPS = MAX_STEPS * SUBSTEPS;
+/** Most speed (m/s) a position correction may add to a circle in one substep; chosen empirically, no fixed source. */
+export const CORRECTION_SPEED_CAP = 0.25;
 export const IMPULSE_SCALE = 1e5;
 export const OUT_HEADER = 4;
 export const SPEED_WORD = 0;
