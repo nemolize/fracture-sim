@@ -207,6 +207,36 @@ it("puts a body to sleep once it has lain within the rest distance long enough",
   expect(body.isSleeping()).toBe(true);
 });
 
+it("puts a body that the rest check slept back where it slept if it is moved while asleep, and lets go once it wakes", () => {
+  const target = make();
+  throwBall(target);
+  const body = ball(target);
+  const advance = (seconds: number): void => {
+    target.advance(seconds, GRAVITY, live, {
+      handles: handlesOf(target),
+      values: new Float32Array(6),
+      span: TIME_STEP,
+    });
+  };
+  for (let i = 0; i <= REST_UPDATES; i++) {
+    body.setTranslation({ x: 5, y: 3 }, false);
+    body.setLinvel({ x: 0, y: 0 }, false);
+    advance(0);
+  }
+  expect(body.isSleeping()).toBe(true);
+  advance(TIME_STEP);
+  expect(body.translation().y).toBe(3);
+  body.setTranslation({ x: 5, y: 2 }, false);
+  advance(TIME_STEP);
+  expect(body.isSleeping()).toBe(true);
+  expect(body.translation().y).toBe(3);
+  body.wakeUp();
+  body.setTranslation({ x: 5, y: 2 }, false);
+  advance(TIME_STEP);
+  expect(body.isSleeping()).toBe(false);
+  expect(body.translation().y).toBeLessThan(2.5);
+});
+
 it("sleeps a body that jitters by a few millimetres, as one resting on the pile does", () => {
   const target = make();
   throwBall(target);

@@ -65,6 +65,10 @@ export class RigidWorld {
   private readonly debris: DebrisSink;
   private readonly external: ExternalDebris | undefined;
   private reportedRevision = -1;
+  private readonly pinned = new Map<
+    number,
+    { x: number; y: number; angle: number }
+  >();
   private readonly resting = new Map<
     number,
     { x: number; y: number; angle: number; frames: number }
@@ -403,6 +407,7 @@ export class RigidWorld {
       )
         this.geometryRevision++;
       this.returnSunkBodies();
+      this.holdSleepingBodies();
       this.debris.contain(this.environment.width, this.environment.height);
       this.elapsed += TIME_STEP;
       this.remainder -= TIME_STEP;
@@ -447,6 +452,7 @@ export class RigidWorld {
       if (frames >= REST_UPDATES && !this.tools.holds(body)) {
         this.resting.delete(body.handle);
         body.sleep();
+        this.pinned.set(body.handle, { x: at.x, y: at.y, angle });
         return;
       }
       const origin = body.translation();
@@ -502,6 +508,24 @@ export class RigidWorld {
       };
     }
     return frame;
+  }
+
+  /** A body the rest check slept kept falling through the floor (to -400 m), so it is held where it slept. */
+  private holdSleepingBodies(): void {
+    for (const { body } of this.shapes) {
+      const pin = this.pinned.get(body.handle);
+      if (pin === undefined) continue;
+      if (!body.isSleeping()) {
+        this.pinned.delete(body.handle);
+        continue;
+      }
+      const at = body.translation();
+      if (at.x === pin.x && at.y === pin.y) continue;
+      body.setTranslation({ x: pin.x, y: pin.y }, false);
+      body.setRotation(pin.angle, false);
+      body.setLinvel({ x: 0, y: 0 }, false);
+      body.setAngvel(0, false);
+    }
   }
 
   private returnSunkBodies(): void {
